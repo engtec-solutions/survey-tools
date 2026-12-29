@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "build"
+    groups:
+      cargo:
+        patterns: ["*"]
+        # Must change together with the wasm-bindgen tool, so it gets its own pull request.
+        exclude-patterns: ["wasm-bindgen"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
