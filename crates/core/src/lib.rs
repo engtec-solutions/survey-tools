@@ -7,3 +7,4 @@
 pub mod angle;
 pub mod bowditch;
 pub mod input;
+pub mod least_squares;

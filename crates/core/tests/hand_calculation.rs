@@ -1,6 +1,8 @@
 //! Results compared with calculations that were done by hand.
 
-use traverse_core::{bowditch, input};
+use std::f64::consts::SQRT_2;
+
+use traverse_core::{bowditch, input, least_squares};
 
 fn close(what: &str, got: f64, want: f64, tolerance: f64) {
     assert!(
@@ -78,4 +80,64 @@ fn bowditch_right_angle() {
     // Allowable misclosure = 10" x sqrt(3) = 17.32", so 30" is outside it.
     close("limit", b.allowable.limit_sec, 17.3205, 1e-4);
     assert!(!b.allowable.within_limit);
+}
+
+/// A straight traverse with two equal legs, where least squares can be done by hand.
+///
+/// A (0, 0), B (100, 0), C (200, 0), references due north of A and C.
+/// The angles have no error. Each distance is observed 2 mm too long, so the misclosure is 4 mm.
+/// Standard errors: 5" for an angle and 2 mm for each distance (0 ppm).
+///
+/// ```text
+/// Distances only move B east or west. The two legs have equal weight, so each takes half of the
+/// 4 mm: residuals -2 mm and -2 mm, and B stays at E 100.000.
+///   Sum of (v / sigma)^2 = 1 + 1 = 2.  Degrees of freedom = 5 observations - 2 unknowns = 3.
+///   Variance factor = 2 / 3 = 0.6667.  sigma0 = 0.81650.
+/// E of B is the mean of two values that each have a standard error of 2 mm:
+///   2 / sqrt(2) = 1.41421 mm, scaled 1.15470 mm.
+/// Angles only move B north or south. Moving B north by x turns the angles at A, B and C by
+/// -x/L, +2x/L and -x/L, so the variance of x is (sigma_angle x L)^2 / (1 + 4 + 1):
+///   5" x 100 m = 2.42407 mm, / sqrt(6) = 0.98962 mm, scaled 0.80802 mm.
+/// Redundancy: 1/2 for each distance; 1 - 1/6, 1 - 4/6, 1 - 1/6 for the angles. The sum is 3.
+/// Standardised residual of a distance = -1 / sqrt(0.5) = -1.41421.
+/// ```
+#[test]
+fn least_squares_straight_line() {
+    let t = input::parse(
+        r#"{
+        "name": "Straight line",
+        "start": {"id": "A", "e": 0, "n": 0}, "start_ref": {"id": "R1", "e": 0, "n": 100},
+        "end": {"id": "C", "e": 200, "n": 0}, "end_ref": {"id": "R2", "e": 200, "n": 100},
+        "angles": [{"at": "A", "dms": [90, 0, 0]}, {"at": "B", "dms": [180, 0, 0]},
+                   {"at": "C", "dms": [90, 0, 0]}],
+        "legs": [{"from": "A", "to": "B", "dist": 100.002}, {"from": "B", "to": "C", "dist": 100.002}],
+        "station_ids": ["A", "B", "C"],
+        "sigma": {"angle_sec": 5, "dist_mm": 2, "dist_ppm": 0}}"#,
+        None,
+    )
+    .unwrap();
+    let start_values = bowditch::adjust(&t).positions(&t);
+    let l = least_squares::adjust(&t, &start_values).unwrap();
+
+    assert_eq!(l.degrees_of_freedom, 3);
+    close("variance factor", l.variance_factor, 2.0 / 3.0, 1e-9);
+    let b = &l.stations[0];
+    close("E", b.e_m, 100.0, 1e-9);
+    close("N", b.n_m, 0.0, 1e-9);
+    close("unscaled E", b.unscaled.se_e_mm, SQRT_2, 1e-4);
+    close("unscaled N", b.unscaled.se_n_mm, 0.98962, 1e-4);
+    close("scaled E", b.scaled.se_e_mm, 1.15470, 1e-4);
+    close("scaled N", b.scaled.se_n_mm, 0.80802, 1e-4);
+    close("long axis", b.ellipse_bearing_deg, 90.0, 1e-6);
+    close("covariance", l.covariance.matrix_mm2[0][0], 4.0 / 3.0, 1e-4);
+    for d in &l.distances {
+        close("distance residual", d.residual_mm, -2.0, 1e-6);
+        close("redundancy", d.test.redundancy, 0.5, 1e-6);
+        let w = d.test.standardised_residual.unwrap();
+        close("standardised residual", w, -SQRT_2, 1e-4);
+    }
+    for (a, redundancy) in l.angles.iter().zip([5.0 / 6.0, 1.0 / 3.0, 5.0 / 6.0]) {
+        close("angle residual", a.residual_sec, 0.0, 1e-6);
+        close("redundancy", a.test.redundancy, redundancy, 1e-6);
+    }
 }
