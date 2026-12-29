@@ -18,6 +18,7 @@ rm -rf dist
 mkdir dist
 cp -r web/. dist/
 cp -r examples dist/examples
+cp THIRD-PARTY-NOTICES.md dist/third-party-notices.txt
 wasm-bindgen --target web --no-typescript --out-dir dist/pkg \
   target/wasm32-unknown-unknown/release/traverse_wasm.wasm
 
