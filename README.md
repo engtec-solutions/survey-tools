@@ -1,4 +1,234 @@
 # Traverse adjustment calculator
 
-A calculator from Engtec Solutions Ltd for people who are learning engineering surveying.
-It adjusts a survey traverse by the Bowditch method and by least squares, side by side.
+A web calculator from Engtec Solutions Ltd for people who are learning engineering surveying.
+It adjusts a survey traverse by the Bowditch method and by least squares, side by side. It shows
+every step, so that you can compare it with your own calculation.
+
+The calculator:
+
+- works for link traverses and closed loop traverses;
+- shows the angular misclosure, the linear misclosure and the accuracy ratio;
+- shows the least squares residuals, variance factor, standard errors and error ellipses;
+- flags an observation that may be a mistake;
+- draws a plan, exports the results as CSV and prints a report;
+- runs in the browser. Your data stays on your device. There is no tracking and there are no cookies.
+
+This calculator is for learning. Before you use a result for construction work, check it with an
+independent method.
+
+## Build, test and run
+
+You need [Rust](https://rustup.rs) and the `wasm-bindgen` tool. `rust-toolchain.toml` selects the
+Rust version and the WebAssembly target.
+
+```bash
+cargo install wasm-bindgen-cli --version 0.2.129 --locked
+
+cargo test                                     # unit tests and Gherkin scenarios
+./build.sh                                     # builds the site into dist/
+python3 -m http.server --directory dist 8080   # then open http://localhost:8080
+```
+
+The page needs a web server. It does not work if you open `index.html` as a file. After the first
+visit it also works without a connection.
+
+The command line tool prints the full result as JSON:
+
+```bash
+cargo run -p traverse-cli -- examples/link-traverse.json
+cargo run -p traverse-cli -- --k 5 examples/loop-traverse.json   # another value of K
+```
+
+The exit code is 0 for a result, 1 for refused input, and 2 for wrong use or a file that cannot be
+read.
+
+| Folder | Contents |
+| --- | --- |
+| `crates/core` | All of the calculation and its tests |
+| `crates/cli` | The command line tool `traverse-cli` |
+| `crates/wasm` | The WebAssembly wrapper for the page |
+| `web` | The page: HTML, CSS and JavaScript modules, with no framework |
+| `features` | The user stories as Gherkin scenarios. `cargo test` runs them |
+| `examples` | Two example traverses |
+| `tools` | A comparison with a separate calculation, and the licence notices |
+
+## Method
+
+A traverse goes through stations S0, S1, ... Sn. S0 and Sn are known points. In a closed loop they
+are the same point. There is a known reference point at each end. At each station the angle is
+**clockwise from the back station to the forward station**:
+
+- at S0, from the start reference to S1;
+- at each station between, from the station before to the station after;
+- at Sn, from the station before to the end reference.
+
+There are n + 1 angles and n horizontal distances. The unknowns are the coordinates of S1 to
+S(n-1).
+
+Conventions:
+
+- Bearings are whole circle bearings, clockwise from grid north, from 0° to 360°.
+- Coordinates are Easting and Northing in metres.
+- Misclosure = computed − known. A correction has the opposite sign, and it is added.
+- Residual = adjusted − observed.
+- Nothing is rounded during the calculation.
+
+### Bowditch
+
+1. Carry the bearings through the traverse with the observed angles.
+2. Angular misclosure = computed final bearing − known final bearing. Each angle is corrected by
+   −misclosure ÷ (n + 1). The allowable misclosure is K × √(n + 1) seconds. K is 10″ unless you
+   change it. The correct value comes from the job specification.
+3. Calculate the bearings again with the corrected angles. ΔE = L sin(bearing), ΔN = L cos(bearing).
+4. Calculate the misclosure in E and N, the linear misclosure and the accuracy ratio.
+5. Correct each leg in proportion to its length.
+
+### Least squares
+
+The method is variation of coordinates. It uses the observed angles and distances, without the
+Bowditch corrections. The weight of each observation is 1 ÷ (standard error)². The standard error
+of a distance of L metres is √(`dist_mm`² + (`dist_ppm` × L ÷ 1000)²) millimetres. The calculation
+repeats until no coordinate changes by 0.01 mm or more.
+
+- Degrees of freedom = (2n + 1) observations − 2(n − 1) unknowns = 3.
+- Variance factor σ₀² = Σ(residual ÷ standard error)² ÷ degrees of freedom.
+- Standard errors and ellipse axes are multiplied by σ₀, and the covariance matrix by σ₀². The
+  standard errors and axes before scaling are also given.
+- Standardised residual = residual ÷ (standard error × √redundancy). It is not divided by σ₀.
+  A value above 3 is flagged. With 3 degrees of freedom, a residual that is divided by σ₀ can never
+  be more than √3, so it could never be flagged.
+
+## Input file
+
+"Save as file" writes this format and "Open file" reads it. The command line tool reads the same
+format.
+
+```json
+{
+  "name": "Example",
+  "start":     {"id": "A",   "e": 1000.000, "n": 1000.000},
+  "start_ref": {"id": "RO1", "e": 1000.000, "n": 1100.000},
+  "end":       {"id": "C",   "e": 1100.000, "n": 1100.000},
+  "end_ref":   {"id": "RO2", "e": 1200.000, "n": 1100.000},
+  "angles": [
+    {"at": "A", "dms": [90, 0, 10]},
+    {"at": "B", "dms": [90, 0, 10]},
+    {"at": "C", "dms": [270, 0, 10]}
+  ],
+  "legs": [
+    {"from": "A", "to": "B", "dist": 100.010},
+    {"from": "B", "to": "C", "dist": 100.020}
+  ],
+  "station_ids": ["A", "B", "C"],
+  "sigma": {"angle_sec": 5.0, "dist_mm": 2.0, "dist_ppm": 2.0}
+}
+```
+
+- `angles` has one entry for each station and `legs` has one entry for each distance, in order.
+- For a closed loop, `end` is the same as `start` and `end_ref` is the same as `start_ref`. The
+  first and last names in `station_ids` are the same. A loop needs at least 3 legs.
+- `sigma` is optional. The values above are the defaults.
+- `misclosure_k` is optional. It is the factor K in seconds. The default is 10.
+- An angle is from 0° 0′ 0″ to less than 360°. Degrees and minutes are whole numbers.
+
+## Result
+
+The member names end with the unit: `_m` metres, `_mm` millimetres, `_sec` seconds of arc,
+`_deg` decimal degrees, `_dms` text rounded to 0.1″. Numbers are not rounded.
+
+| Member | Meaning |
+| --- | --- |
+| `ok` | `true` for a result |
+| `name`, `station_ids`, `sigma` | From the input, with the defaults filled in |
+| `kind` | `link` or `loop` |
+| `bowditch` | The Bowditch result |
+| `least_squares` | The least squares result |
+| `comparison` | One row for each unknown station. Empty if there is no least squares result |
+
+**`bowditch`**
+
+| Member | Meaning |
+| --- | --- |
+| `start_reference_bearing_deg`, `_dms` | Bearing from the start point to the start reference |
+| `known_final_bearing_deg`, `_dms` | Bearing from the end point to the end reference, from the coordinates |
+| `computed_final_bearing_deg`, `_dms` | The same bearing, carried through the observed angles |
+| `angular_misclosure_sec` | Computed − known, from −180° to +180° |
+| `angle_correction_sec` | The correction that is added to every angle |
+| `allowable` | `k_sec`, `limit_sec` and `within_limit` |
+| `angles[]` | `at`, `back`, `forward`; `observed_deg`, `_dms`; `correction_sec`; `corrected_deg`, `_dms`; `observed_forward_bearing_deg`, `_dms` (with observed angles); `forward_bearing_deg`, `_dms` (with corrected angles) |
+| `legs[]` | `from`, `to`; `bearing_deg`, `_dms`; `distance_m`; `delta_e_m`, `delta_n_m` (before the correction); `correction_e_m`, `correction_n_m`; `adjusted_delta_e_m`, `adjusted_delta_n_m`; `e_m`, `n_m` (adjusted coordinates of the `to` station) |
+| `total_length_m` | Sum of the distances |
+| `sum_delta_e_m`, `sum_delta_n_m` | Sums before the correction |
+| `misclosure_e_m`, `misclosure_n_m` | Computed end point − known end point |
+| `linear_misclosure_m` | √(E² + N²) |
+| `accuracy_ratio` | N in "1 in N". `null` if the linear misclosure is less than 0.001 mm |
+
+**`least_squares`**
+
+If there is no solution, `status` is `"error"` and `message` gives the reason. This occurs when
+there is no unknown station. Otherwise `status` is `"ok"` and there are these members:
+
+| Member | Meaning |
+| --- | --- |
+| `iterations`, `last_shift_mm` | Number of iterations, and the largest coordinate change in the last one |
+| `degrees_of_freedom` | Always 3 for this kind of traverse |
+| `weighted_sum_of_squares` | Σ(residual ÷ standard error)² |
+| `variance_factor`, `sigma0` | σ₀² and σ₀ |
+| `stations[]` | `id`, `e_m`, `n_m`; `scaled` and `unscaled`, each with `se_e_mm`, `se_n_mm`, `semi_major_mm`, `semi_minor_mm`; `ellipse_bearing_deg`, the bearing of the long axis from 0° to 180° |
+| `angles[]` | `at`, `back`, `forward`; `observed_deg`, `_dms`; `adjusted_deg`, `_dms`; `residual_sec`; `sigma_sec`; and the test members below |
+| `distances[]` | `from`, `to`; `observed_m`; `adjusted_m`; `residual_mm`; `sigma_mm`; and the test members below |
+| Test members | `redundancy` from 0 to 1; `standardised_residual`, or `null` if nothing checks the observation; `flagged` |
+| `most_likely_error` | The flagged observation with the largest standardised residual: `kind` (`angle` or `distance`) and `index` from 0. `null` if nothing is flagged |
+| `covariance` | `order` of the rows and columns, for example `B.E`, `B.N`; `matrix_mm2`, scaled by σ₀² |
+
+`scaled` values are multiplied by σ₀. `unscaled` values come from the input standard errors only.
+The ellipses are standard ellipses (about 39% probability).
+
+**`comparison[]`** has `id`, `bowditch_e_m`, `bowditch_n_m`, `least_squares_e_m`,
+`least_squares_n_m`, `difference_e_mm`, `difference_n_mm` (least squares − Bowditch) and
+`distance_mm`.
+
+**Refused input** gives `{"ok": false, "errors": [...]}`. Each error has a `field` such as
+`legs[1].dist`, a `message` in plain English and a `kind`: `file` (the text cannot be read),
+`structure` (the parts do not match) or `value`.
+
+## What it was checked against
+
+- Calculations done by hand, written out in `crates/core/tests/hand_calculation.rs`: a
+  right-angled traverse for Bowditch and a straight traverse for least squares.
+- Two worked examples in the textbook *Engineering Surveying*, 6th edition (2007), Tables 6.1 and
+  6.2, for the Bowditch method. See `crates/core/tests/textbook.rs`. In Table 6.2, the printed
+  Easting of the last point does not agree with the printed distance and bearing, so that value and
+  the misclosure in E are not compared.
+- A separate calculation in Python with SciPy, for both methods. `tools/crosscheck.py` compares the
+  two examples and 200 random traverses. The coordinates agree to better than 0.001 mm.
+- Traverses with no errors, which must need no corrections.
+
+To run the comparison, install `numpy` and `scipy`. Then:
+
+```bash
+cargo build && python3 tools/crosscheck.py
+```
+
+## Publishing
+
+`.github/workflows/pages.yml` runs all of the checks on each push to `main`. It then deploys the
+site to GitHub Pages. In the repository settings, under Pages, set the source to "GitHub Actions".
+
+The web address is not decided. To use a subdomain, enter it in the same settings page and add a
+DNS `CNAME` record that points to the GitHub Pages address of the account. A `CNAME` file in the
+repository is not needed. All of the links in the page are relative, so it works at any address.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
+## Licence and trademarks
+
+Copyright (c) Engtec Solutions Ltd. All rights reserved. Licensing terms are to be confirmed: see
+[LICENSE](LICENSE). The licences of the open-source components are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The Engtec name and the logo files in `web/img` are trademarks of Engtec Solutions Ltd. You may not
+use them without permission.
