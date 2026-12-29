@@ -21,4 +21,9 @@ cp -r examples dist/examples
 wasm-bindgen --target web --no-typescript --out-dir dist/pkg \
   target/wasm32-unknown-unknown/release/traverse_wasm.wasm
 
+# Give the service worker the list of files to keep.
+files=$(cd dist && find . -type f ! -name sw.js | LC_ALL=C sort | sed 's/.*/"&",/' | tr -d '\n')
+sed -i.bak "s|/\* build.sh.*here \*/|\"./\",$files|" dist/sw.js
+rm dist/sw.js.bak
+
 echo "The site is in dist/. To see it: python3 -m http.server --directory dist 8080"
