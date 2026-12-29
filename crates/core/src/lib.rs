@@ -5,4 +5,5 @@
 #![forbid(unsafe_code)]
 
 pub mod angle;
+pub mod bowditch;
 pub mod input;
