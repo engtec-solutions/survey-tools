@@ -1,0 +1,3 @@
+[build]
+# Keeps memory use low on small machines.
+jobs = 2
