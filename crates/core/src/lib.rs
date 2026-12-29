@@ -3,3 +3,5 @@
 //! This crate holds all of the calculation. It has no web or file code.
 
 #![forbid(unsafe_code)]
+
+pub mod angle;
