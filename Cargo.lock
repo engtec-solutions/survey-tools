@@ -341,6 +341,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "traverse-cli"
+version = "0.1.0"
+dependencies = [
+ "traverse-core",
+]
+
+[[package]]
 name = "traverse-core"
 version = "0.1.0"
 dependencies = [

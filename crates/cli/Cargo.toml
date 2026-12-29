@@ -1,0 +1,10 @@
+[package]
+name = "traverse-cli"
+description = "Reads a traverse JSON file and prints the full result as JSON"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+traverse-core = { path = "../core" }
