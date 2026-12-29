@@ -8,3 +8,6 @@ pub mod angle;
 pub mod bowditch;
 pub mod input;
 pub mod least_squares;
+pub mod report;
+
+pub use report::{compute, compute_json};
