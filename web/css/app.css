@@ -113,8 +113,19 @@ td.turn { padding: 0 9px !important; color: var(--quiet); font-size: 13px; white
   display: block; width: 100%; height: 30px; padding: 0 9px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit;
 }
 .sheet input:focus { position: relative; z-index: 1; outline: 2px solid var(--navy-mid); outline-offset: -1px; background: #fff; }
+/* A block of selected cells. The cell with the cursor stays white, with its outline. */
+.sheet td.in-range, .data .in-range { background: #d3e0fa !important; }
+.in-range input[data-missing] { background: none; }
+.in-range input::selection { background: none; color: inherit; }
+.sheet td.in-range:focus-within { background: #fff !important; }
+.sheet td:focus, .data tbody :focus, .data tfoot :focus { outline: 2px solid var(--navy-mid); outline-offset: -2px; background: #fff !important; }
+.data tbody th, .data tbody td { scroll-margin: 30px 0; }
+.data, .sheet { user-select: none; }
+.sheet input { user-select: text; }
+[data-pick] { cursor: pointer; }
+[data-pick]:hover { color: var(--navy); }
 .sheet input:read-only { color: var(--quiet); }
-.sheet .end input[data-c="0"] { font-weight: 600; }
+.sheet .end [data-c="0"] input { font-weight: 600; }
 tr.active .index { background: var(--navy); color: #fff; }
 tr.active td:not(.index) { background: #f5f8fd; }
 td.none { background: repeating-linear-gradient(135deg, #fff 0 5px, #edf0f6 5px 6px); }

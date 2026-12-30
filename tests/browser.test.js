@@ -22,6 +22,7 @@ const input = (name) => `[data-path="${name}"]`;
 const quote = JSON.stringify;
 const shows = (selector, words) => `document.querySelector(${quote(selector)})?.textContent.replaceAll("\\u00a0", " ").includes(${quote(words)})`;
 const cursor = `document.activeElement.dataset.path`;
+const spot = (r, c, table = ".observations") => `${table} [data-r="${r}"][data-c="${c}"]`;
 const drawing = `document.querySelector(".plan-area .plan").innerHTML`;
 
 const open = async (w, tool, example) => {
@@ -70,6 +71,7 @@ const steps = [
     await w.page.click(input("rows.0.name"));
     await w.page.paste(text.replaceAll("|", "\t"));
   }],
+  [/^I paste this block in the selected cell:$/, (w, text) => w.page.paste(text.replaceAll("|", "\t"))],
   [/^I select "(.*)"$/, (w, name) => w.page.click(input(name))],
   [/^I type "(.*)"$/, (w, text) => w.page.type(text)],
   [/^I press "(.*)"$/, (w, key) => w.page.press(key)],
@@ -77,6 +79,28 @@ const steps = [
     assert.equal(await w.page.evaluate(`document.querySelector(".switch-tool").textContent`), text);
     await w.page.click(".switch-tool");
     await w.page.until(`location.pathname.includes("least-squares") && document.documentElement.dataset.ready`);
+  }],
+  // Blocks of cells. A place is a row and a column, both from 0.
+  [/^I drag from (\d+),(\d+) to (\d+),(\d+)$/, (w, a, b, c, d) => w.page.drag(spot(a, b), spot(c, d))],
+  [/^I (Shift\+)?click (\d+),(\d+)$/, (w, shift, r, c) => w.page.click(spot(r, c), shift ? 8 : 0)],
+  [/^I (Shift\+)?click the number of row (\d+)$/, (w, shift, r) => w.page.click(`.observations [data-pick-row="${r - 1}"]`, shift ? 8 : 0)],
+  [/^I click the title "(.*)"$/, async (w, title) => {
+    const at = await w.page.evaluate(`[...document.querySelectorAll(".observations thead th")].findIndex((t) => t.textContent === ${quote(title)})`);
+    await w.page.click(`.observations thead th:nth-child(${at + 1})`);
+  }],
+  [/^I drag over the results from (\d+),(\d+) to (\d+),(\d+)$/, (w, a, b, c, d) => w.page.drag(spot(a, b, ".data"), spot(c, d, ".data"))],
+  [/^I open the tab "(.*)"$/, async (w, title) => {
+    const at = await w.page.evaluate(`[...document.querySelectorAll(".tabs button")].findIndex((t) => t.textContent === ${quote(title)})`);
+    await w.page.click(`.tabs button:nth-child(${at + 1})`);
+  }],
+  [/^the selected block is (\d+) by (\d+)$/, async (w, rows, columns) => {
+    const places = await w.page.evaluate(`[...document.querySelectorAll(".in-range")].map((c) => [c.dataset.r, c.dataset.c])`);
+    const count = (i) => new Set(places.map((p) => p[i])).size;
+    assert.deepEqual([count(0), count(1), places.length], [Number(rows), Number(columns), rows * columns]);
+  }],
+  [/^no block is selected$/, async (w) => assert.equal(await w.page.evaluate(`document.querySelectorAll(".in-range").length`), 0)],
+  [/^the clipboard has:$/, async (w, text) => {
+    assert.equal(await w.page.clipboard(), text.replaceAll("|", "\t"));
   }],
   [/^the cursor is in "(.*)"$/, async (w, name) => assert.equal(await w.page.evaluate(cursor), name)],
   [/^the table has (\d+) rows$/, async (w, count) => assert.equal(await w.page.evaluate(`document.querySelectorAll(".observations tbody tr").length`), Number(count))],

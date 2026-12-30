@@ -73,7 +73,8 @@ export async function launch(chrome) {
       const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
       const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
       return newPage((method, params) => send(method, params, sessionId), listeners, sessionId, { width, height },
-        () => send("Target.disposeBrowserContext", { browserContextId }));
+        () => send("Target.disposeBrowserContext", { browserContextId }),
+        () => send("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"], browserContextId }));
     },
     async stop() {
       program.removeAllListeners("exit");
@@ -86,9 +87,9 @@ export async function launch(chrome) {
   };
 }
 
-const KEYS = { Enter: 13, Tab: 9, Escape: 27, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, F2: 113 };
+const KEYS = { Enter: 13, Tab: 9, Escape: 27, Delete: 46, Backspace: 8, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, F2: 113 };
 
-async function newPage(send, listeners, sessionId, size, close) {
+async function newPage(send, listeners, sessionId, size, close, allowClipboard) {
   const errors = [];
   listeners.push((m) => {
     if (m.sessionId !== sessionId) return;
@@ -104,6 +105,11 @@ async function newPage(send, listeners, sessionId, size, close) {
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       return result.value;
     },
+    /** The text on the clipboard, after a real copy. */
+    async clipboard() {
+      await allowClipboard();
+      return page.evaluate("navigator.clipboard.readText()");
+    },
     /** Waits until the code gives a true value. */
     async until(code, what = code) {
       const end = Date.now() + 8000;
@@ -117,13 +123,22 @@ async function newPage(send, listeners, sessionId, size, close) {
       await send("Page.navigate", { url: address });
       await page.until(`location.href.startsWith(${JSON.stringify(address.split("?")[0])}) && document.documentElement.dataset.ready === "true"`, address);
     },
-    async click(selector) {
+    async click(selector, modifiers = 0) {
       const [x, y] = await page.evaluate(`(() => {
         const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: "nearest" });
         const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
       for (const type of ["mousePressed", "mouseReleased"]) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, modifiers });
       }
+    },
+    /** Drags from the middle of one element to the middle of another. */
+    async drag(from, to) {
+      const middle = (selector) => page.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+      const [[x1, y1], [x2, y2]] = [await middle(from), await middle(to)];
+      const mouse = (type, x, y, buttons) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+      await mouse("mousePressed", x1, y1, 1);
+      for (let i = 1; i <= 8; i += 1) await mouse("mouseMoved", x1 + ((x2 - x1) * i) / 8, y1 + ((y2 - y1) * i) / 8, 1);
+      await mouse("mouseReleased", x2, y2, 0);
     },
     type: (text) => send("Input.insertText", { text }),
     async press(combination) {

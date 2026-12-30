@@ -1,20 +1,26 @@
 // The results: tabs, tables, and what to do when there is no result yet.
 
 import { h } from "./dom.js";
+import { spreadsheet } from "./grid.js";
 
 /** A table of results. Tables are data, so that the screen and the printed report share them. */
 export function dataTable({ title, columns, rows, foot }, select) {
-  const cells = (list, tag) => list.map((text, i) =>
-    h(i === 0 ? "th" : tag, { scope: i === 0 ? "row" : null, class: columns[i][1] }, text));
-  return h("table", { class: "data" },
+  // The cells can be selected and copied on the screen. Tab goes to the first one.
+  const spot = (r, c) => (select ? { "data-r": r, "data-c": c, tabindex: r + c === 0 ? "0" : "-1" } : {});
+  const cells = (list, r) => list.map((text, i) =>
+    h(i === 0 ? "th" : "td", { scope: i === 0 ? "row" : null, class: columns[i][1], ...spot(r, i) }, text));
+  const table = h("table", { class: "data" },
     h("caption", {}, title),
-    h("thead", {}, h("tr", {}, columns.map(([name, kind]) => h("th", { scope: "col", class: kind }, name)))),
-    h("tbody", {}, rows.map(({ cells: list, path, flagged }) => {
-      const row = h("tr", { class: flagged ? "flagged" : null }, cells(list, "td"));
+    h("thead", {}, h("tr", {}, columns.map(([name, kind], c) =>
+      h("th", { scope: "col", class: kind, "data-pick": select ? "col" : null, "data-pick-col": c }, name)))),
+    h("tbody", {}, rows.map(({ cells: list, path, flagged }, r) => {
+      const row = h("tr", { class: flagged ? "flagged" : null }, cells(list, r));
       if (select && path) row.addEventListener("click", () => select(path, false));
       return row;
     })),
-    foot ? h("tfoot", {}, h("tr", {}, cells(foot, "td"))) : null);
+    foot ? h("tfoot", {}, h("tr", {}, cells(foot, rows.length))) : null);
+  if (select) spreadsheet(table);
+  return table;
 }
 
 export function checksTable(checks) {

@@ -8,7 +8,7 @@ import * as csv from "./csv.js";
 import { download, fileName, h } from "./dom.js";
 import { focusCell, spreadsheet } from "./grid.js";
 import { history } from "./history.js";
-import { pasteControl, pasteObservations, readBlock } from "./paste.js";
+import { clearBlock, copyBlock, pasteBlock } from "./paste.js";
 import { planPane } from "./plan.js";
 import { fromEntry, fromResult } from "./plan-model.js";
 import { report } from "./report.js";
@@ -17,7 +17,7 @@ import { asset, dialog, menu, say } from "./shell.js";
 import * as store from "./store.js";
 import { TOOLS } from "./tools.js";
 import {
-  blank, COLUMNS, evaluate, fromFile, get, insertRow, isBlank, neighbours, POINT_COLUMNS, POINTS, removeRow, set, tidy, toFile,
+  between, blank, COLUMNS, evaluate, fromFile, get, insertRow, isBlank, POINT_COLUMNS, POINTS, removeRow, set, tidy, toFile,
 } from "./traverse.js";
 
 const POINT_NAMES = { start: "Start", start_ref: "Start reference", end: "End", end_ref: "End reference" };
@@ -61,18 +61,19 @@ export async function mountTraverse(container, tool) {
     [["link", "Link"], ["loop", "Closed loop"]].map(([value, text]) =>
       h("label", {}, h("input", { type: "radio", name: "kind", value }), h("span", {}, text))));
   const control = h("table", { class: "sheet control" },
-    h("thead", {}, h("tr", {}, ["Point", "Name", "Easting (m)", "Northing (m)"].map((t, i) => h("th", { scope: "col", class: i > 1 ? "number" : null }, t)))),
+    h("thead", {}, h("tr", {}, ["Point", "Name", "Easting (m)", "Northing (m)"].map((t, i) =>
+      h("th", { scope: "col", class: i > 1 ? "number" : null, "data-pick": i ? "col" : "all", "data-pick-col": i ? i - 1 : null }, t)))),
     h("tbody", {}, POINTS.map((p, r) => h("tr", { "data-point": p },
-      h("th", { scope: "row" }, POINT_NAMES[p]),
-      POINT_COLUMNS.map((column, c) => h("td", {}, cell(`${p}.${column}`, r, c, column === "id" ? "text" : "decimal",
+      h("th", { scope: "row", "data-pick": "row", "data-pick-row": r }, POINT_NAMES[p]),
+      POINT_COLUMNS.map((column, c) => h("td", { "data-r": r, "data-c": c }, cell(`${p}.${column}`, column === "id" ? "text" : "decimal",
         `${POINT_NAMES[p]}, ${{ id: "name", e: "Easting", n: "Northing" }[column]}`)))))));
 
   const rows = h("tbody");
   const sheet = h("table", { class: "sheet observations" },
     h("thead", {}, h("tr", {},
-      h("th", { scope: "col", class: "index" }, ""), h("th", { scope: "col" }, "Station"),
-      h("th", { scope: "col", class: "turn" }, "From, to"), h("th", { scope: "col", class: "number" }, "Observed angle"),
-      h("th", { scope: "col", class: "number" }, "Dist. to next (m)"), h("th", { scope: "col", class: "tail" }, ""))),
+      h("th", { scope: "col", class: "index", "data-pick": "all", title: "Select all (Ctrl+A)" }, ""),
+      [["Station", null], ["From, to", "turn"], ["Observed angle", "number"], ["Dist. to next (m)", "number"]].map(([text, kind], c) =>
+        h("th", { scope: "col", class: kind, "data-pick": "col", "data-pick-col": c }, text)), h("th", { scope: "col", class: "tail" }, ""))),
     rows);
   const settingInput = (s) => {
     const id = `set-${s.key}`;
@@ -109,9 +110,9 @@ export async function mountTraverse(container, tool) {
   const printed = h("div", { id: "report" });
   container.append(toolbar, work, views, printed);
 
-  function cell(path, r, c, mode, label) {
+  function cell(path, mode, label) {
     return [
-      h("input", { type: "text", "data-path": path, "data-r": r, "data-c": c, inputmode: mode, maxlength: 60, "aria-label": label, autocomplete: "off", spellcheck: "false", class: mode === "text" ? null : "number" }),
+      h("input", { type: "text", "data-path": path, inputmode: mode, maxlength: 60, "aria-label": label, autocomplete: "off", spellcheck: "false", class: mode === "text" ? null : "number" }),
       h("small", { class: "cell-error" }),
     ];
   }
@@ -121,12 +122,13 @@ export async function mountTraverse(container, tool) {
       const end = i === 0 || i === count - 1;
       const remove = end ? null : button("×", () => removeAt(i), { class: "remove", tabindex: "-1", "aria-label": `Remove station ${i + 1}`, title: "Remove this station (Ctrl+Delete)" });
       return h("tr", { "data-row": i, class: end ? "end" : null },
-        h("td", { class: "index" }, String(i + 1)),
-        COLUMNS.flatMap((column, c) => {
+        h("td", { class: "index", "data-pick": "row", "data-pick-row": i }, String(i + 1)),
+        COLUMNS.flatMap((column) => {
           const label = `${{ name: "Name of station", angle: "Angle at station", dist: "Distance from station" }[column]} ${i + 1}`;
           const none = column === "dist" && i === count - 1;
-          const td = h("td", { class: none ? "none" : null }, none ? null : cell(`rows.${i}.${column}`, i, c, column === "name" ? "text" : "decimal", label));
-          return column === "name" ? [td, h("td", { class: "turn" })] : [td];
+          const c = { name: 0, angle: 2, dist: 3 }[column];
+          const td = h("td", { class: none ? "none" : null, "data-r": i, "data-c": c, tabindex: none ? "-1" : null }, none ? null : cell(`rows.${i}.${column}`, column === "name" ? "text" : "decimal", label));
+          return column === "name" ? [td, h("td", { class: "turn", "data-r": i, "data-c": 1, tabindex: "-1" })] : [td];
         }),
         h("td", { class: "tail" }, remove));
     }));
@@ -226,8 +228,7 @@ export async function mountTraverse(container, tool) {
     const blankSheet = isBlank(state);
     for (const row of rows.children) {
       const i = Number(row.dataset.row);
-      const near = neighbours(state, i);
-      row.querySelector(".turn").textContent = near && (near.back || near.forward) ? `${near.back || "?"}, ${near.forward || "?"}` : "";
+      row.querySelector(".turn").textContent = between(state, i);
       const [station, observed] = row.querySelectorAll("input");
       station.readOnly = i === last && state.kind === "loop";
       station.placeholder = i === 0 ? "Start" : i === last ? "End" : "";
@@ -352,17 +353,32 @@ export async function mountTraverse(container, tool) {
     openText(await dropped.text(), dropped.name);
   });
 
-  spreadsheet(sheet, { insert: addAfter, remove: removeAt });
-  spreadsheet(control);
-  const paste = (apply) => (event) => {
-    const { path } = event.target.dataset;
-    const block = path && readBlock(event.clipboardData.getData("text/plain"));
-    if (!block) return;
-    event.preventDefault();
-    replace(apply(states.value, path.split("."), block), `Pasted ${block.length} ${block.length === 1 ? "row" : "rows"}.`);
-  };
-  sheet.addEventListener("paste", paste((state, [, row, column], block) => pasteObservations(state, Number(row), column, block)));
-  control.addEventListener("paste", paste((state, [point, column], block) => pasteControl(state, point, column, block)));
+  let copied = null; // The last block that was copied from the tables.
+  const rowsOf = (count) => `${count} ${count === 1 ? "row" : "rows"}`;
+  const clipboard = (id) => ({
+    commit: leave,
+    copy(range) {
+      copied = copyBlock(states.value, id, range);
+      say(`Copied ${rowsOf(copied.block.length)}.`);
+      return copied.text;
+    },
+    clear(range) {
+      const next = clearBlock(states.value, id, range);
+      if (next === states.value) return;
+      states.change(next);
+      states.settle();
+      changed();
+    },
+    paste(text, at, single) {
+      leave();
+      const pasted = pasteBlock(states.value, id, at, text, { last: copied, single });
+      if (!pasted) return false;
+      if (pasted.rows > 0) replace(pasted.state, `Pasted ${rowsOf(pasted.rows)}.`);
+      return true;
+    },
+  });
+  spreadsheet(sheet, { ...clipboard("observations"), insert: addAfter, remove: removeAt });
+  spreadsheet(control, clipboard("control"));
 
   document.addEventListener("keydown", (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector("dialog[open]")) return;

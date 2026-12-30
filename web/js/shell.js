@@ -92,6 +92,9 @@ function about() {
 const KEYS = [
   ["Enter, Shift+Enter", "Down, up"], ["Tab, Shift+Tab", "Next cell, last cell"], ["Arrow keys", "Move between cells"],
   ["F2", "Change the text in a cell"], ["Escape", "Put back the old value"],
+  ["Shift+arrow keys", "Select a block of cells"], ["Ctrl+Shift+arrow keys", "Select to the edge of the table"],
+  ["Ctrl+A", "Select the whole table"], ["Click a row number or a title", "Select the row or the column"],
+  ["Ctrl+C, Ctrl+X", "Copy, cut the block"], ["Delete", "Clear the block"],
   ["Ctrl+Enter", "Add a station below"], ["Ctrl+Delete", "Remove the station"],
   ["Ctrl+V", "Paste a value, or a block from a spreadsheet"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["Ctrl+S", "Save the traverse file"],
   ["Plan: +, −, F", "Zoom in, zoom out, fit"], ["Plan: arrow keys", "Move the plan"],
