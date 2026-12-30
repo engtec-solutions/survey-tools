@@ -1,4 +1,4 @@
-//! Runs the user stories in `features/`. Each step works on the JSON input and the JSON result,
+//! Runs the user stories in `features/calculation/`. Each step works on the JSON input and the JSON result,
 //! which is what the web page and the command line tool use.
 
 use std::path::{Path, PathBuf};
@@ -609,6 +609,6 @@ fn refused(w: &mut Calculator, field: String, want: String) {
 async fn main() {
     Calculator::cucumber()
         .fail_on_skipped()
-        .run_and_exit(root().join("features"))
+        .run_and_exit(root().join("features/calculation"))
         .await;
 }

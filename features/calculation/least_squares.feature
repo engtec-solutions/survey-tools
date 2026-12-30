@@ -1,5 +1,5 @@
 Feature: Least squares adjustment
-  As a learner
+  As a surveyor
   I want a least squares adjustment of the same observations
   So that I can judge the quality of the survey
 

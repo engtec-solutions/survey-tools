@@ -1,5 +1,5 @@
 Feature: Gross errors
-  As a learner
+  As a surveyor
   I want the calculator to point out a likely mistake
   So that I measure again and do not adjust a mistake
 

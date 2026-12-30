@@ -1,5 +1,5 @@
 Feature: Invalid input is refused
-  As a learner
+  As a surveyor
   I want a plain message when something is missing or wrong
   So that I can correct it
 

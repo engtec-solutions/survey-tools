@@ -1,5 +1,5 @@
 Feature: Degrees, minutes and seconds
-  As a learner
+  As a surveyor
   I want angles read and shown as degrees, minutes and seconds
   So that they match my field book
 
