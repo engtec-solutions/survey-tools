@@ -1,6 +1,6 @@
 // The plan of the traverse, drawn to scale, with enlarged error ellipses.
 
-import { fixed, grouped, svg } from "./dom.js";
+import { fixed, grouped, svg } from "../../js/dom.js";
 
 const WIDE = { width: 760, margin: 90, ellipse: 30, reference: 48 };
 const NARROW = { width: 380, margin: 62, ellipse: 18, reference: 30 };

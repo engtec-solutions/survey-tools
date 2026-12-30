@@ -1,6 +1,6 @@
 // The input form. It turns the fields into a traverse file and shows messages next to the fields.
 
-import { h } from "./dom.js";
+import { h } from "../../js/dom.js";
 
 const POINTS = [
   ["start", "Start point"],

@@ -1,8 +1,8 @@
 // Connects the form, the calculator (WebAssembly) and the results.
 
-import init, { adjust_traverse as adjustTraverse } from "../pkg/traverse_wasm.js";
-import * as csv from "./csv.js";
-import { download, fileName } from "./dom.js";
+import init, { adjust_traverse as adjustTraverse } from "../../pkg/traverse_wasm.js";
+import * as csv from "../../js/csv.js";
+import { download, fileName } from "../../js/dom.js";
 import * as form from "./form.js";
 import { show } from "./results.js";
 
@@ -102,13 +102,13 @@ async function start() {
   });
   for (const button of document.querySelectorAll("[data-example]")) {
     button.addEventListener("click", async () => {
-      const response = await fetch(`examples/${button.dataset.example}.json`);
+      const response = await fetch(`../examples/${button.dataset.example}.json`);
       if (response.ok) open(await response.text(), "The example");
       else say("The example did not load. Check your connection.");
     });
   }
   document.documentElement.dataset.ready = "true";
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
 }
 
 start();

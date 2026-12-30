@@ -1,6 +1,6 @@
 // Shows the result, with a short explanation of each part.
 
-import { fixed, grouped, h } from "./dom.js";
+import { fixed, grouped, h } from "../../js/dom.js";
 import { drawPlan } from "./plan.js";
 
 // The range that holds 95% of variance factors when the standard errors are right.
@@ -52,7 +52,7 @@ function meaning(...text) {
 function reportHeader(traverse, result) {
   const date = new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
   return h("div", { class: "print-only report-header" },
-    h("img", { src: "img/engtec-logo-navy.svg", alt: "Engtec Solutions Ltd", width: 190, height: 38 }),
+    h("img", { src: "../img/engtec-logo-navy.svg", alt: "Engtec Solutions Ltd", width: 190, height: 38 }),
     h("h1", {}, "Traverse adjustment report"),
     h("p", {}, h("strong", {}, traverse.name || "Traverse without a name"),
       ` (${result.kind} traverse). Calculated on ${date}.`));
