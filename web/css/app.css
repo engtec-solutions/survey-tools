@@ -126,10 +126,12 @@ input[aria-invalid] { background: var(--bad-tint) !important; color: var(--bad) 
 tr:hover .remove, tr.active .remove, .remove:focus { opacity: 1; }
 .remove:hover { background: var(--bad-tint); color: var(--bad); }
 .settings { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 18px; padding: 9px 16px; background: var(--chrome); }
+.settings + .settings { padding-top: 0; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .setting label { margin-right: 2px; }
 .setting input { width: 46px; height: 28px; padding: 0 7px; border: 1px solid #a9b5ca; border-radius: 3px; background: #fff; color: inherit; font: inherit; text-align: right; }
 .setting input.wide { width: 68px; }
+.setting select { height: 28px; padding: 0 4px; border: 1px solid #a9b5ca; border-radius: 3px; background: #fff; color: inherit; font: inherit; }
 .setting .cell-error { flex-basis: 100%; }
 .setting.joined { margin-left: -7px; }
 .unit { color: var(--quiet); white-space: nowrap; }
@@ -204,21 +206,22 @@ tr:hover .remove, tr.active .remove, .remove:focus { opacity: 1; }
 .data tfoot > tr > * { position: sticky; bottom: 0; background: #fff; border-bottom: 0; box-shadow: inset 0 1px #9aa8c2; font-weight: 650; }
 .data .flagged { background: var(--bad-tint); color: var(--bad); }
 .data .flagged td:last-child { font-weight: 700; }
-.summary { display: flex; flex-wrap: wrap; gap: 16px 40px; padding: 14px 16px 16px; }
-.summary > div { flex: 1 1 430px; }
+.summary { display: flex; flex-wrap: wrap; gap: 10px 32px; padding: 14px 16px 16px; }
+.summary > div { flex: 3 1 430px; }
 .checks { width: 100%; border-collapse: collapse; }
 .checks th, .checks td { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); text-align: left; }
 .checks thead th { padding: 0 16px 5px 0; color: var(--quiet); font-size: 12.5px; font-weight: 550; }
 .checks tbody th { font-weight: 550; }
 .checks small { display: block; color: var(--quiet); font-size: 12.5px; font-weight: 400; }
-.checks .fail small { color: var(--bad); }
+.checks .fail .note { color: var(--bad); }
 .checks td { white-space: nowrap; }
+.checks .limit { font-size: 16px; }
 .checks .value { font-size: 21px; font-weight: 650; line-height: 1.2; color: var(--navy); white-space: nowrap; }
 .checks .fail .value { color: var(--bad); }
 .checks td:last-child { width: 1px; padding-right: 0; }
 .verdict { font-weight: 650; }
-.check-first { margin-top: 12px; padding: 9px 12px; background: var(--bad-tint); }
-.facts { flex: 1 1 290px; max-width: 420px; }
+.check-first { flex: 1 1 100%; padding: 6px 12px; background: var(--bad-tint); }
+.facts { flex: 1 1 240px; max-width: 420px; }
 .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px solid #e3e8f0; }
 .facts dt { color: var(--quiet); }
 .facts dd { font-weight: 550; }

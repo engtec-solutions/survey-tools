@@ -8,7 +8,7 @@ const POINTS = [
   ["end", "End point"],
   ["end_ref", "End reference"],
 ];
-const DEFAULTS = { angle_sec: 5, dist_mm: 2, dist_ppm: 2, k: 10 };
+const DEFAULTS = { angle_sec: 5, dist_mm: 2, dist_ppm: 2, k: 10, chi_squared_percent: 5, residual_limit: 4 };
 const BLANK_ROW = { name: "", dms: ["", "", ""], dist: "" };
 
 const $ = (id) => document.getElementById(id);
@@ -173,7 +173,11 @@ export function read() {
       dist_ppm: value("sigma.dist_ppm") ?? DEFAULTS.dist_ppm,
     },
   };
-  // This member is an addition to the file format, so it is written only when it is needed.
+  // These members are additions to the file format, so they are written only when they are needed.
+  for (const key of ["chi_squared_percent", "residual_limit"]) {
+    const limit = value(key) ?? DEFAULTS[key];
+    if (limit !== DEFAULTS[key]) traverse[key] = limit;
+  }
   const k = value("misclosure_k") ?? DEFAULTS.k;
   if (k !== DEFAULTS.k) traverse.misclosure_k = k;
   return { traverse, errors };
@@ -197,6 +201,7 @@ export function write(t) {
   field("sigma.angle_sec").value = t.sigma?.angle_sec ?? DEFAULTS.angle_sec;
   field("sigma.dist_mm").value = t.sigma?.dist_mm ?? DEFAULTS.dist_mm;
   field("sigma.dist_ppm").value = t.sigma?.dist_ppm ?? DEFAULTS.dist_ppm;
+  for (const key of ["chi_squared_percent", "residual_limit"]) field(key).value = t[key] ?? DEFAULTS[key];
   field("misclosure_k").value = t.misclosure_k ?? DEFAULTS.k;
   showRows(t.station_ids.map((name, i) => ({
     name,

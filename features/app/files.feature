@@ -18,6 +18,15 @@ Feature: Traverse files and undo
     When I enter "5000" in "settings.min_ratio"
     Then the saved file has "min_ratio" 5000
 
+  Scenario: The limits of the least squares tests are saved in the same way
+    Given the example "link-traverse"
+    Then the saved file has no "chi_squared_percent"
+    And the saved file has no "residual_limit"
+    When I enter "1" in "settings.chi_squared_percent"
+    And I enter "3" in "settings.residual_limit"
+    Then the saved file has "chi_squared_percent" 1
+    And the saved file has "residual_limit" 3
+
   Scenario: A new traverse can be undone
     Given the example "link-traverse"
     When I start a new traverse

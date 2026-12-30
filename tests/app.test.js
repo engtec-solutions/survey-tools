@@ -98,6 +98,11 @@ const steps = [
   }],
   [/^the export does not mention "(.*)"$/, (w, words) => assert.doesNotMatch(toCsv(w.view.csv), new RegExp(words, "i"))],
   [/^the traverse is kept on the device and read again$/, (w) => { w.again = fromText(toText(w.state)); }],
+  [/^the traverse was kept without "(.*)"$/, (w, key) => {
+    const kept = structuredClone(w.state);
+    delete kept.settings[key];
+    w.again = fromText(toText(kept));
+  }],
   [/^nothing in the traverse has changed$/, (w) => assert.deepEqual(w.again, w.state)],
   [/^the kept text is "(.*)"$/, (w, kept) => { w.again = fromText(kept); }],
   [/^no traverse is read$/, (w) => assert.equal(w.again, null)],
@@ -107,6 +112,13 @@ const steps = [
     assert.equal(check.value.replaceAll("\u00a0", " "), value);
     assert.equal(check.pass, verdict === "pass");
   }],
+  [/^the limit of "(.*)" is "([^"]*)"(?:, with σ₀ "(.*)")?$/, (w, name, limit, sigma0) => {
+    const check = w.view.checks.find((c) => c.name === name);
+    assert.equal(check.limit, limit);
+    if (sigma0) assert.equal(check.also[1], sigma0);
+  }],
+  [/^"(.*)" is explained by "(.*)"$/, (w, name, words) => assert.equal(w.view.checks.find((c) => c.name === name).caption, words)],
+  [/^"(.*)" has the note "(.*)"$/, (w, name, words) => assert.equal(w.view.checks.find((c) => c.name === name).note, words)],
   [/^the overall result is a (pass|fail)$/, (w, verdict) => assert.equal(w.view.pass, verdict === "pass")],
   [/^the observation to check first is in "(.*)"$/, (w, path) => assert.equal(w.view.checkFirst.path, path)],
   [/^the tool explains that there is no solution$/, (w) => assert.ok(w.view.unsolved.length > 10)],

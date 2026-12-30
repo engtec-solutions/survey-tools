@@ -21,8 +21,9 @@ export function checksTable(checks) {
   return h("table", { class: "checks" },
     h("thead", {}, h("tr", {}, ["Check", "Result", "Limit", ""].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, checks.map((c) => h("tr", { class: c.pass ? "pass" : "fail" },
-      h("th", { scope: "row" }, c.name, c.note ? h("small", {}, c.note) : null),
-      h("td", { class: "value" }, c.value), h("td", {}, c.limit),
+      h("th", { scope: "row" }, c.name, c.caption ? h("small", {}, c.caption) : null, c.note ? h("small", { class: "note" }, c.note) : null),
+      h("td", {}, h("span", { class: "value" }, c.value), c.also ? h("small", {}, c.also[0]) : null),
+      h("td", {}, h("span", { class: "limit" }, c.limit), c.also ? h("small", {}, c.also[1]) : null),
       h("td", {}, h("span", { class: "verdict" }, c.pass ? "Pass" : "Fail"))))));
 }
 
@@ -85,7 +86,7 @@ export function resultsPane({ tool, select, examples }) {
         ". Measure it again, or check it against the field book.");
       first.querySelector("button").addEventListener("click", () => select(view.checkFirst.path, true));
     }
-    return [h("div", { class: "summary" }, h("div", {}, checksTable(view.checks), first), factsList(view.facts))];
+    return [h("div", { class: "summary" }, first, h("div", {}, checksTable(view.checks)), factsList(view.facts))];
   }
   function todo(problems) {
     const wrong = problems.filter((p) => !p.missing);

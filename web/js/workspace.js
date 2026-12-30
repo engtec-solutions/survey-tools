@@ -74,14 +74,20 @@ export async function mountTraverse(container, tool) {
       h("th", { scope: "col", class: "turn" }, "From, to"), h("th", { scope: "col", class: "number" }, "Observed angle"),
       h("th", { scope: "col", class: "number" }, "Dist. to next (m)"), h("th", { scope: "col", class: "tail" }, ""))),
     rows);
-  const settings = h("div", { class: "settings" },
-    h("h2", {}, tool.settingsTitle ?? "Limits"),
-    tool.settings.map((s) => h("div", { class: s.bare ? "setting joined" : "setting", title: s.hint },
+  const settingInput = (s) => {
+    const id = `set-${s.key}`;
+    const path = `settings.${s.key}`;
+    if (s.choices) return h("select", { id, "data-path": path }, s.choices.map((c) => h("option", { value: c }, c + s.unit)));
+    return h("input", { id, "data-path": path, type: "text", inputmode: "decimal", maxlength: 12, class: s.wide ? "wide" : null, autocomplete: "off" });
+  };
+  const settings = [...Map.groupBy(tool.settings, (s) => s.group)].map(([title, list]) => h("div", { class: "settings" },
+    h("h2", {}, title),
+    list.map((s) => h("div", { class: s.bare ? "setting joined" : "setting", title: s.hint },
       h("label", { for: `set-${s.key}`, class: s.bare ? "hidden" : null }, s.label),
-      h("span", { class: "unit" }, s.before),
-      h("input", { id: `set-${s.key}`, "data-path": `settings.${s.key}`, type: "text", inputmode: "decimal", maxlength: 12, class: s.wide ? "wide" : null, autocomplete: "off" }),
-      h("span", { class: "unit" }, s.after),
-      h("small", { class: "cell-error" }))));
+      s.before ? h("span", { class: "unit" }, s.before) : null,
+      settingInput(s),
+      s.after ? h("span", { class: "unit" }, s.after) : null,
+      h("small", { class: "cell-error" })))));
   const entry = h("section", { class: "entry", "aria-label": "Traverse data" },
     h("div", { class: "entry-head" }, h("h2", {}, "Control"), kinds),
     control,
@@ -200,6 +206,10 @@ export async function mountTraverse(container, tool) {
       const { path } = input.dataset;
       const text = get(state, path);
       const typing = keep && input === document.activeElement;
+      // A file can have a value that is not one of the usual choices.
+      if (input.matches("select") && ![...input.options].some((o) => o.value === text)) {
+        input.append(h("option", { value: text }, `${text}${tool.settings.find((s) => path.endsWith(s.key)).unit}`));
+      }
       if (!typing && input.value !== text) input.value = text;
       if (input === name) continue;
       const problem = problems.get(path);

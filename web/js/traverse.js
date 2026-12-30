@@ -9,7 +9,9 @@ import { formatAngle, formatMetres, parseAngle, parseNumber } from "./parse.js";
 export const POINTS = ["start", "start_ref", "end", "end_ref"];
 export const COLUMNS = ["name", "angle", "dist"];
 export const POINT_COLUMNS = ["id", "e", "n"];
-const DEFAULTS = { angle_sec: "5", dist_mm: "2", dist_ppm: "2", k: "10", min_ratio: "10000" };
+const DEFAULTS = { angle_sec: "5", dist_mm: "2", dist_ppm: "2", k: "10", min_ratio: "10000", chi_squared_percent: "5", residual_limit: "4" };
+// Additions to the file format, with their names in the file. The others are in "sigma".
+const OPTIONAL = { k: "misclosure_k", min_ratio: "min_ratio", chi_squared_percent: "chi_squared_percent", residual_limit: "residual_limit" };
 
 const blankRow = () => ({ name: "", angle: "", dist: "" });
 const blankPoint = () => ({ id: "", e: "", n: "" });
@@ -29,6 +31,10 @@ export function isBlank(state) {
   return POINTS.every((p) => Object.values(state[p]).every((v) => !v.trim()))
     && state.rows.every((row) => Object.values(row).every((v) => !v.trim()));
 }
+
+/** Adds the settings that an earlier version of the site did not have. */
+export const complete = (value) =>
+  (value?.settings ? { ...value, settings: { ...DEFAULTS, ...value.settings } } : value);
 
 /** True when the value has the shape of a traverse, for example when it comes from storage. */
 export function isTraverse(value) {
@@ -143,8 +149,7 @@ export function fromFile(file) {
   for (const key of ["angle_sec", "dist_mm", "dist_ppm"]) {
     state.settings[key] = String(file.sigma?.[key] ?? DEFAULTS[key]);
   }
-  state.settings.k = String(file.misclosure_k ?? DEFAULTS.k);
-  state.settings.min_ratio = String(file.min_ratio ?? DEFAULTS.min_ratio);
+  for (const [key, member] of Object.entries(OPTIONAL)) state.settings[key] = String(file[member] ?? DEFAULTS[key]);
   return state;
 }
 
@@ -188,11 +193,12 @@ export function toFile(state, shown = Object.keys(DEFAULTS)) {
     station_ids: ids,
     sigma: { angle_sec: setting("angle_sec"), dist_mm: setting("dist_mm"), dist_ppm: setting("dist_ppm") },
   };
-  // These members are additions to the file format, so they are written only when they are needed.
-  const k = setting("k");
-  if (k !== Number(DEFAULTS.k)) file.misclosure_k = k;
-  const ratio = setting("min_ratio");
-  if (ratio !== Number(DEFAULTS.min_ratio)) file.min_ratio = ratio;
+  // The additions are written only when they are needed.
+  for (const [key, member] of Object.entries(OPTIONAL)) {
+    const value = setting(key);
+    if (value !== Number(DEFAULTS[key])) file[member] = value;
+  }
+  const ratio = file.min_ratio ?? Number(DEFAULTS.min_ratio);
   if (!(ratio >= 1 && ratio <= 1e7) && shown.includes("min_ratio")) {
     problems.push({ path: "settings.min_ratio", message: "The ratio must be from 1 to 10000000." });
   }
@@ -209,7 +215,8 @@ function pathOf(field, rows) {
     return `rows.${rows[match[2]]}.${column}`;
   }
   if (field.startsWith("sigma.")) return `settings.${field.slice(6)}`;
-  if (field === "misclosure_k") return "settings.k";
+  const setting = Object.keys(OPTIONAL).find((key) => OPTIONAL[key] === field);
+  if (setting) return `settings.${setting}`;
   return /^(start|end)(_ref)?\./.test(field) ? field : null;
 }
 

@@ -66,6 +66,11 @@ export function varianceLines(ls) {
     ["Degrees of freedom", ls.degrees_of_freedom],
     ["Variance factor", num(ls.variance_factor, 4)],
     ["Sigma0", num(ls.sigma0, 4)],
+    ["Chi-squared test, probability of error (%)", ls.chi_squared_test.probability_percent],
+    ["Limit of the variance factor", num(ls.chi_squared_test.variance_factor_limit, 4)],
+    ["Limit of sigma0", num(ls.chi_squared_test.sigma0_limit, 4)],
+    ["Chi-squared test passed", ls.chi_squared_test.within_limit ? "yes" : "no"],
+    ["Limit of a standardised residual", ls.residual_limit],
   ];
 }
 

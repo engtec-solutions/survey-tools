@@ -30,6 +30,11 @@ Feature: A site of separate surveying tools
     When the traverse is kept on the device and read again
     Then nothing in the traverse has changed
 
+  Scenario: A traverse that was kept before a setting existed is still read
+    Given the example "link-traverse"
+    When the traverse was kept without "residual_limit"
+    Then nothing in the traverse has changed
+
   Scenario: Kept data that cannot be read is ignored
     Given the kept text is "{broken"
     Then no traverse is read

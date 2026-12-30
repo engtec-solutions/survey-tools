@@ -90,6 +90,15 @@
           <input id="sigma-ppm" data-path="sigma.dist_ppm" type="text" inputmode="decimal">
         </div>
         <div class="field">
+          <label for="chi-squared">Chi-squared test, probability of error (%)</label>
+          <input id="chi-squared" data-path="chi_squared_percent" type="text" inputmode="decimal" aria-describedby="chi-squared-help">
+          <p class="help" id="chi-squared-help">Test of the variance factor. The usual values are 10, 5, 2 and 1.</p>
+        </div>
+        <div class="field">
+          <label for="residual-limit">Limit of a standardised residual</label>
+          <input id="residual-limit" data-path="residual_limit" type="text" inputmode="decimal">
+        </div>
+        <div class="field">
           <label for="k">Allowable angular misclosure, factor K (seconds)</label>
           <input id="k" data-path="misclosure_k" type="text" inputmode="decimal" aria-describedby="k-help">
           <p class="help" id="k-help">Limit = K × √(number of angles). Take K from the job specification.</p>
@@ -128,7 +137,9 @@
       <li>The calculation finds the coordinates that make the sum of (residual ÷ standard error)² as small as possible. It repeats until no coordinate changes by 0.01 mm or more.</li>
       <li>Degrees of freedom = number of observations − number of unknown coordinates. For a traverse this is always 3.</li>
       <li>Variance factor σ₀² = sum of (residual ÷ standard error)² ÷ degrees of freedom. The standard errors and the error ellipses are multiplied by σ₀.</li>
-      <li>Standardised residual = residual ÷ (standard error × √redundancy). It uses the standard errors that you entered. It is not divided by σ₀. The calculator flags a value of more than 3.</li>
+      <li>Standardised residual = residual ÷ (standard error × √redundancy). It uses the standard errors that you entered. It is not divided by σ₀. The calculator flags a value of more than 4, unless you choose another limit.</li>
+      <li>The variance factor has a one-sided chi-squared test. The sum of (residual ÷ standard error)² must not be more than the chi-squared value for the degrees of freedom and the probability of error, which is 5% unless you change it.</li>
+      <li>The two tests follow W. Schofield and M. Breach, “Engineering Surveying”, 6th edition (2007), sections 7.9.2 and 7.13.</li>
     </ol>
     <h3>Checked against</h3>
     <p>The Bowditch calculation was compared with two worked examples in the textbook “Engineering Surveying”, 6th edition (Tables 6.1 and 6.2). In Table 6.2, the printed Easting of the last point does not agree with the printed distance and bearing, so that value was not used. Both methods were compared with calculations done by hand. Both methods were also compared with a separate calculation in other software, for the two examples on this page and for 200 random traverses. The coordinates agreed to better than 0.001 mm.</p>

@@ -10,8 +10,8 @@ export const tool = {
   method: "bowditch",
   report: "Bowditch traverse adjustment",
   settings: [
-    { key: "k", value: (f) => f.misclosure_k ?? 10, label: "Angle", before: "±", after: "″ × √n", hint: "Allowable angular misclosure for n angles. Take the value from the job specification." },
-    { key: "min_ratio", value: (f) => f.min_ratio ?? 10000, label: "Accuracy", before: "1 in", after: "", hint: "Smallest accuracy ratio that the job specification accepts.", wide: true },
+    { group: "Limits", key: "k", value: (f) => f.misclosure_k ?? 10, label: "Angle", before: "±", after: "″ × √n", hint: "Allowable angular misclosure for n angles. Take the value from the job specification." },
+    { group: "Limits", key: "min_ratio", value: (f) => f.min_ratio ?? 10000, label: "Accuracy", before: "1 in", after: "", hint: "Smallest accuracy ratio that the job specification accepts.", wide: true },
   ],
   tabs: [["coordinates", "Coordinates"], ["angles", "Angles"], ["corrections", "Corrections"]],
   results,

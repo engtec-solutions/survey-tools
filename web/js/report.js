@@ -13,7 +13,7 @@ export function report({ tool, done, view, plan, logo }) {
   const text = legend(plan, drawing.enlarge);
   const points = [["Start", file.start], ["Start reference", file.start_ref]];
   if (result.kind === "link") points.push(["End", file.end], ["End reference", file.end_ref]);
-  const setting = (s) => `${s.label} ${s.before} ${s.value(file)} ${s.after}`.replace(/\s+/g, " ").replace(" ″", "″").trim();
+  const setting = (s) => `${s.label} ${s.before} ${s.value(file)}${s.unit ?? ""} ${s.after}`.replace(/\s+/g, " ").replace(" ″", "″").trim();
   return [
     h("header", {},
       h("div", {}, h("h1", {}, tool.report),
@@ -37,6 +37,6 @@ export function report({ tool, done, view, plan, logo }) {
         cells: [a.at, a.back, a.forward, angle(a.observed_dms), file.legs[i] ? metres(file.legs[i].dist) : ""],
       })),
     }),
-    h("p", {}, `${tool.settingsTitle ?? "Limits"}: ${tool.settings.map(setting).join("; ")}.`),
+    ...Map.groupBy(tool.settings, (s) => s.group).entries().map(([title, list]) => h("p", {}, `${title}: ${list.map(setting).join("; ")}.`)),
   ];
 }

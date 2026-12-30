@@ -46,12 +46,15 @@ const steps = [
     await w.page.click("#calculate");
     await w.page.until(shows("#results", "1 in 56 825"));
   }],
+  [/^it explains the chi-squared test$/, (w) => w.page.until(shows("#results", "The limit is 2.60, from a chi-squared test with a probability of error of 5%"))],
+  [/^I choose "(.*)" for "(.*)"$/, (w, value, name) => w.page.evaluate(`(() => { const list = document.querySelector(${quote(`[data-path="${name}"]`)});
+    list.focus(); list.value = ${quote(value)}; list.dispatchEvent(new Event("input", { bubbles: true })); })()`)],
   [/^the page does not scroll$/, async (w) => {
     const size = await w.page.evaluate(`(() => { const d = document.documentElement; return [d.scrollWidth - innerWidth, d.scrollHeight - innerHeight]; })()`);
     assert.deepEqual(size, [0, 0]);
   }],
   [/^the observations, the plan and the results are all visible$/, async (w) => {
-    for (const part of [".observations tbody tr:last-child", ".settings", ".plan-area .plan", ".checks tbody tr:last-child .verdict"]) {
+    for (const part of [".observations tbody tr:last-child", ".settings:last-child", ".plan-area .plan", ".checks tbody tr:last-child .verdict"]) {
       assert.ok(await w.page.evaluate(`(() => { const b = document.querySelector(${quote(part)}).getBoundingClientRect();
         return b.width > 0 && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; })()`), part);
     }

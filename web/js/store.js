@@ -1,6 +1,6 @@
 // Keeps the traverse on this device, so that every tool and the next visit have it.
 
-import { isTraverse } from "./traverse.js";
+import { complete, isTraverse } from "./traverse.js";
 
 const KEY = "engtec.traverse.1";
 const LAYOUT = "engtec.layout.1";
@@ -9,7 +9,7 @@ export const toText = (state) => JSON.stringify(state);
 
 export function fromText(text) {
   try {
-    const value = JSON.parse(text);
+    const value = complete(JSON.parse(text));
     return isTraverse(value) ? value : null;
   } catch {
     return null;

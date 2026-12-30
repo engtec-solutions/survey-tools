@@ -55,6 +55,13 @@ Feature: Using a tool in the browser
     Then the results show "17.3″"
     And the verdict is "Pass"
 
+  Scenario: The probability of the chi-squared test is chosen from a list
+    Given I open the "least-squares" tool with the example "link-traverse"
+    Then the results show "Chi-squared test, 5%, 3 degrees of freedom"
+    When I choose "1" for "settings.chi_squared_percent"
+    Then the results show "Chi-squared test, 1%, 3 degrees of freedom"
+    And the results show "≤ 3.78"
+
   Scenario: A wrong value is explained in its cell
     Given I open the "bowditch" tool with the example "link-traverse"
     When I select "rows.1.angle"
@@ -107,3 +114,4 @@ Feature: Using a tool in the browser
     Then it links to every tool
     When I open the simple version
     Then its example can be calculated
+    And it explains the chi-squared test
