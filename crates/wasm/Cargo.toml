@@ -12,4 +12,4 @@ crate-type = ["cdylib"]
 [dependencies]
 traverse-core = { path = "../core" }
 # Must be the same version as the wasm-bindgen command line tool. See build.sh.
-wasm-bindgen = "=0.2.129"
+wasm-bindgen = "=0.2.131"
