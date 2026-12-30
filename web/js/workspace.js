@@ -67,7 +67,7 @@ export async function mountTraverse(container, tool) {
       h("label", {}, h("input", { type: "radio", name: "kind", value }), h("span", {}, text))));
   const control = h("table", { class: "sheet control" },
     h("thead", {}, h("tr", {}, ["Point", "Name", "Easting (m)", "Northing (m)"].map((t, i) =>
-      h("th", { scope: "col", class: i > 1 ? "number" : null, "data-pick": i ? "col" : "all", "data-pick-col": i ? i - 1 : null }, t)))),
+      h("th", { scope: "col", class: i > 1 ? "number" : null, "data-room": i > 1 ? "463192.818" : null, "data-pick": i ? "col" : "all", "data-pick-col": i ? i - 1 : null }, t)))),
     h("tbody", {}, POINTS.map((p, r) => h("tr", { "data-point": p },
       h("th", { scope: "row", "data-pick": "row", "data-pick-row": r }, POINT_NAMES[p]),
       POINT_COLUMNS.map((column, c) => h("td", { "data-r": r, "data-c": c }, cell(`${p}.${column}`, column === "id" ? "text" : "decimal",
@@ -77,8 +77,8 @@ export async function mountTraverse(container, tool) {
   const sheet = h("table", { class: "sheet observations" },
     h("thead", {}, h("tr", {},
       h("th", { scope: "col", class: "index", "data-pick": "all", title: "Select all (Ctrl+A)" }, ""),
-      [["Station", null], ["From, to", "turn"], ["Observed angle", "number"], ["Dist. to next (m)", "number"]].map(([text, kind], c) =>
-        h("th", { scope: "col", class: kind, "data-pick": "col", "data-pick-col": c }, text)), h("th", { scope: "col", class: "tail" }, ""))),
+      [["Station", null], ["From, to", "turn"], ["Observed angle", "number", "359°59′59.9″"], ["Dist. to next (m)", "number", "1234.567"]].map(([text, kind, room], c) =>
+        h("th", { scope: "col", class: kind, "data-room": room, "data-pick": "col", "data-pick-col": c }, text)), h("th", { scope: "col", class: "tail" }, ""))),
     rows);
   const settingInput = (s) => {
     const id = `set-${s.key}`;

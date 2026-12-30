@@ -68,13 +68,13 @@ export async function mountTransformation(container, tool) {
   const rows = h("tbody");
   const system = (i) => h("th", { colspan: 2, scope: "colgroup", class: "system" },
     h("input", { type: "text", "data-path": `systems.${i}`, maxlength: 40, placeholder: NAMES[i], "aria-label": `Name of the ${["first", "second"][i]} grid`, title: "Type the name of the grid", autocomplete: "off", spellcheck: "false" }), message());
-  const heading = (text, kind, c) => h("th", { scope: "col", class: kind, "data-pick": "col", "data-pick-col": c }, text);
+  const heading = (text, kind, c, room) => h("th", { scope: "col", class: kind, "data-room": room, "data-pick": "col", "data-pick-col": c }, text);
   const sheet = h("table", { class: "sheet common" },
     h("colgroup", {}, ["index", "use", "id", "metres", "metres", "metres", "metres", "residual", "residual", "tail"].map((c) => h("col", { class: c }))),
     h("thead", {},
       h("tr", {}, h("th", { colspan: 3 }), system(0), system(1), h("th", { colspan: 2, class: "number" }, "Residual (mm)"), h("th")),
       h("tr", {}, h("th", { class: "index", "data-pick": "all", title: "Select all (Ctrl+A)" }), h("th", { class: "use" }, "Use"),
-        heading("Point", null, 0), ...["E (m)", "N (m)", "E (m)", "N (m)", "dE", "dN"].map((t, i) => heading(t, "number", i + 1)), h("th"))),
+        heading("Point", null, 0, "STN12"), ...["E (m)", "N (m)", "E (m)", "N (m)", "dE", "dN"].map((t, i) => heading(t, "number", i + 1, i < 4 ? "463192.818" : "−123.4")), h("th"))),
     rows);
   const setting = (label, element, unit, attributes = {}) => {
     const id = `set-${element.dataset.path ?? element.name}`;

@@ -38,6 +38,8 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
 - Text on the screen is plain English with UK spelling: short sentences, one meaning, no idioms.
 - The site makes no request to any other site. It has no tracking and no cookies.
 - A tool fills the screen. On a desktop screen the page does not scroll: only a pane can.
+- Readers have different fonts. A column gets its width from `data-room`, the widest usual value, and
+  not from a number of pixels. The browser tests also use a wide font.
 - Results and drawings change as the user types. There is no "calculate" button.
 - Everything can be done from the keyboard, focus is visible and every control has a label.
 - The versions of the `wasm-bindgen` crate and tool must be the same. Change the version in

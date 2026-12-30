@@ -6,15 +6,21 @@ Feature: Using a tool in the browser
   Scenario Outline: The tool fills the screen without a scroll bar on the page
     Given a screen of <width> by <height>
     When I open the "<tool>" tool with the example "<example>"
+    And the font is <font>
     Then the page does not scroll
     And the observations, the plan and the results are all visible
+    And no heading or value is cut off
 
     Examples:
-      | width | height | tool          | example       |
-      | 1920  | 1080   | bowditch      | link-traverse |
-      | 1366  | 768    | bowditch      | link-traverse |
-      | 1920  | 1080   | least-squares | loop-traverse |
-      | 1366  | 768    | least-squares | loop-traverse |
+      | width | height | font  | tool          | example       |
+      | 1920  | 1080   | usual | bowditch      | link-traverse |
+      | 1366  | 768    | usual | bowditch      | link-traverse |
+      | 1920  | 1080   | usual | least-squares | loop-traverse |
+      | 1366  | 768    | usual | least-squares | loop-traverse |
+      | 1920  | 1080   | wide  | bowditch      | link-traverse |
+      | 1366  | 768    | wide  | bowditch      | link-traverse |
+      | 1920  | 1080   | wide  | least-squares | loop-traverse |
+      | 1366  | 768    | wide  | least-squares | loop-traverse |
 
   Scenario: A traverse is entered from the keyboard and the results appear without a button
     Given I open the "bowditch" tool
