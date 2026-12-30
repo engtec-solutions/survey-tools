@@ -34,7 +34,7 @@ function withoutTurns(block, column) {
 }
 
 /** Removes the titles, if the first row has text where the numbers should be. */
-function withoutTitles(block, firstNumber) {
+export function withoutTitles(block, firstNumber) {
   const cells = block[0].slice(firstNumber).filter(Boolean);
   return block.length > 1 && cells.length > 0 && cells.every((c) => !/\d/.test(c)) ? block.slice(1) : block;
 }
