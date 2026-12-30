@@ -121,6 +121,12 @@ export function neighbours(state, index) {
   };
 }
 
+/** The same names in one text, such as "CP3, T1". */
+export function between(state, index) {
+  const near = neighbours(state, index);
+  return near && (near.back || near.forward) ? `${near.back || "?"}, ${near.forward || "?"}` : "";
+}
+
 // ---------------------------------------------------------------- Files
 
 const sameplace = (a, b) => a && b && a.id === b.id && a.e === b.e && a.n === b.n;

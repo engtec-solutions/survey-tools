@@ -19,7 +19,7 @@ await ready({ module_or_path: readFileSync(new URL("dist/pkg/traverse_wasm_bg.wa
 const t = await import("../web/js/traverse.js");
 const { toCsv } = await import("../web/js/csv.js");
 const { history } = await import("../web/js/history.js");
-const { pasteControl, pasteObservations, readBlock } = await import("../web/js/paste.js");
+const { clearBlock, copyBlock, pasteBlock, pasteControl, pasteObservations, readBlock } = await import("../web/js/paste.js");
 const { fromEntry, fromResult } = await import("../web/js/plan-model.js");
 const { fromText, toText } = await import("../web/js/store.js");
 const { SITE, TOOLS, VERSION } = await import("../web/js/tools.js");
@@ -27,6 +27,12 @@ const modules = new Map(await Promise.all(TOOLS.map(async (tool) => [tool.id, (a
 
 const example = (name) => JSON.parse(text(`examples/${name}.json`));
 const block = (lines) => readBlock(lines.replaceAll("|", "\t"));
+
+const sheet = (table) => (table === "observations" ? table : "control");
+const range = (places) => {
+  const [top, left, bottom, right] = places.map(Number);
+  return { top, left, bottom, right };
+};
 
 class World {
   states = history(t.blank());
@@ -68,6 +74,25 @@ const steps = [
   [/^I paste this block at "(.*)" in row (\d+):$/, (w, column, row, lines) => { w.state = pasteObservations(w.state, Number(row), column, block(lines)); }],
   [/^I paste this block at "(.*)" of the control point "(.*)":$/, (w, column, point, lines) => { w.state = pasteControl(w.state, point, column, block(lines)); }],
   [/^"(.*)" is not a block$/, (w, value) => assert.equal(readBlock(value), null)],
+  // Blocks. A place is a row and a column, both from 0.
+  [/^I copy the (observations|control points) from (\d+),(\d+) to (\d+),(\d+)$/, (w, table, ...places) => {
+    w.copied = copyBlock(w.state, sheet(table), range(places));
+    w.clipboard = w.copied.text;
+  }],
+  [/^the clipboard has:$/, (w, lines) => assert.equal(w.clipboard, lines.replaceAll("|", "\t"))],
+  [/^the block has been through a spreadsheet$/, (w) => {
+    // Another program knows only the text. It reads the numbers as numbers and ends the lines its own way.
+    w.copied = null;
+    w.clipboard = w.clipboard.split("\n").map((l) => l.split("\t").map((c) => (/^\d+\.\d+$/.test(c) ? String(Number(c)) : c)).join("\t")).join("\r\n") + "\r\n";
+  }],
+  [/^I paste it in the (observations|control points) at (\d+),(\d+)$/, (w, table, r, c) => {
+    w.before = w.state;
+    w.state = pasteBlock(w.state, sheet(table), { r: Number(r), c: Number(c) }, w.clipboard, { last: w.copied, single: true }).state;
+  }],
+  [/^I clear the (observations|control points) from (\d+),(\d+) to (\d+),(\d+)$/, (w, table, ...places) => { w.state = clearBlock(w.state, sheet(table), range(places)); }],
+  [/^the paste changed nothing$/, (w) => assert.deepEqual(w.state, w.before)],
+  [/^"(.*)" is not empty$/, (w, path) => assert.notEqual(t.get(w.state, path), "")],
+  [/^"(.*)" is empty$/, (w, path) => assert.equal(t.get(w.state, path), "")],
   // The state
   [/^the traverse is "(.*)"$/, (w, status) => assert.equal(w.outcome.status, status, JSON.stringify(w.outcome.problems))],
   [/^there are (\d+) rows$/, (w, count) => assert.equal(w.state.rows.length, Number(count))],
