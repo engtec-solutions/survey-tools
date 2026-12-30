@@ -14,6 +14,7 @@ import { fromEntry, fromResult } from "./plan-model.js";
 import { report } from "./report.js";
 import { resultsPane } from "./results-pane.js";
 import { asset, dialog, menu, say } from "./shell.js";
+import { splitter } from "./splitter.js";
 import * as store from "./store.js";
 import { TOOLS } from "./tools.js";
 import {
@@ -21,6 +22,10 @@ import {
 } from "./traverse.js";
 
 const POINT_NAMES = { start: "Start", start_ref: "Start reference", end: "End", end_ref: "End reference" };
+const INVITE = {
+  title: "Type or paste a traverse",
+  text: "The plan and the results appear as you enter the values. To paste, copy the station, angle and distance columns from a spreadsheet and select the first cell of the observations.",
+};
 const EXAMPLES = [["link-traverse", "Link traverse"], ["loop-traverse", "Closed loop"]];
 
 export async function mountTraverse(container, tool) {
@@ -99,9 +104,9 @@ export async function mountTraverse(container, tool) {
     settings);
 
   const drawing = planPane({ logo: asset("img/engtec-logo-navy.svg"), select: (row) => select(`rows.${row}.angle`, true) });
-  const results = resultsPane({ tool, select, examples });
-  const right = h("div", { class: "right" }, drawing.element, splitter("results", "Size of the results"), results.element);
-  const work = h("div", { class: "work", "data-view": "entry" }, entry, splitter("entry", "Size of the observations"), right);
+  const results = resultsPane({ tool: { ...tool, invite: INVITE }, select, examples });
+  const right = h("div", { class: "right" }, drawing.element, splitter({ key: "results", label: "Size of the results", pane: results.element }), results.element);
+  const work = h("div", { class: "work", "data-view": "entry" }, entry, splitter({ key: "entry", label: "Size of the observations", pane: entry, across: true }), right);
   const views = h("div", { class: "views", role: "group", "aria-label": "Part of the screen" },
     [["entry", "Data"], ["plan", "Plan"], ["results", "Results"]].map(([id, text]) => button(text, (event) => {
       work.dataset.view = id;
@@ -132,41 +137,6 @@ export async function mountTraverse(container, tool) {
         }),
         h("td", { class: "tail" }, remove));
     }));
-  }
-
-  /** A line between two panes that can be dragged, or moved with the arrow keys. */
-  function splitter(key, label) {
-    const layout = store.loadLayout();
-    const vertical = key === "entry";
-    const apply = (value) => {
-      const percent = Math.round(Math.min(75, Math.max(20, value)) * 10) / 10;
-      document.documentElement.style.setProperty(`--${key}-size`, `${percent}%`);
-      bar.setAttribute("aria-valuenow", percent);
-      store.keepLayout({ ...store.loadLayout(), [key]: percent });
-    };
-    const bar = h("div", { class: `splitter ${vertical ? "across" : "down"}`, role: "separator", tabindex: "0", "aria-label": label, "aria-orientation": vertical ? "vertical" : "horizontal", "aria-valuemin": 20, "aria-valuemax": 75 });
-    const size = () => {
-      const [pane, whole] = [vertical ? entry : results.element, bar.parentElement];
-      return vertical ? (100 * pane.offsetWidth) / whole.offsetWidth : (100 * pane.offsetHeight) / whole.offsetHeight;
-    };
-    bar.addEventListener("pointerdown", (event) => { event.preventDefault(); bar.setPointerCapture(event.pointerId); });
-    bar.addEventListener("pointermove", (event) => {
-      if (!bar.hasPointerCapture(event.pointerId)) return;
-      const box = bar.parentElement.getBoundingClientRect();
-      apply(vertical ? (100 * (event.clientX - box.left)) / box.width : (100 * (box.bottom - event.clientY)) / box.height);
-    });
-    bar.addEventListener("dblclick", () => {
-      document.documentElement.style.removeProperty(`--${key}-size`);
-      store.keepLayout({ ...store.loadLayout(), [key]: undefined });
-    });
-    bar.addEventListener("keydown", (event) => {
-      const by = (vertical ? { ArrowLeft: -2, ArrowRight: 2 } : { ArrowUp: 2, ArrowDown: -2 })[event.key];
-      if (!by) return;
-      event.preventDefault();
-      apply(size() + by);
-    });
-    if (layout[key]) document.documentElement.style.setProperty(`--${key}-size`, `${layout[key]}%`);
-    return bar;
   }
 
   // ---------------------------------------------------------------- Showing the state

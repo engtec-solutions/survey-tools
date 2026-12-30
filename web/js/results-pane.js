@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { spreadsheet } from "./grid.js";
 
 /** A table of results. Tables are data, so that the screen and the printed report share them. */
-export function dataTable({ title, columns, rows, foot }, select) {
+export function dataTable({ title, columns, rows, foot, copy }, select) {
   // The cells can be selected and copied on the screen. Tab goes to the first one.
   const spot = (r, c) => (select ? { "data-r": r, "data-c": c, tabindex: r + c === 0 ? "0" : "-1" } : {});
   const cells = (list, r) => list.map((text, i) =>
@@ -19,18 +19,21 @@ export function dataTable({ title, columns, rows, foot }, select) {
       return row;
     })),
     foot ? h("tfoot", {}, h("tr", {}, cells(foot, rows.length))) : null);
-  if (select) spreadsheet(table);
+  if (select) spreadsheet(table, { copy });
   return table;
 }
+
+/** A check can pass, fail, or have nothing to compare. */
+const verdictOf = (pass) => (pass === null ? "No check" : pass ? "Pass" : "Fail");
 
 export function checksTable(checks) {
   return h("table", { class: "checks" },
     h("thead", {}, h("tr", {}, ["Check", "Result", "Limit", ""].map((t) => h("th", { scope: "col" }, t)))),
-    h("tbody", {}, checks.map((c) => h("tr", { class: c.pass ? "pass" : "fail" },
+    h("tbody", {}, checks.map((c) => h("tr", { class: verdictOf(c.pass).toLowerCase().replace(" ", "-") },
       h("th", { scope: "row" }, c.name, c.caption ? h("small", {}, c.caption) : null, c.note ? h("small", { class: "note" }, c.note) : null),
       h("td", {}, h("span", { class: "value" }, c.value), c.also ? h("small", {}, c.also[0]) : null),
       h("td", {}, h("span", { class: "limit" }, c.limit), c.also ? h("small", {}, c.also[1]) : null),
-      h("td", {}, h("span", { class: "verdict" }, c.pass ? "Pass" : "Fail"))))));
+      h("td", {}, h("span", { class: "verdict" }, verdictOf(c.pass)))))));
 }
 
 export const factsList = (facts) =>
@@ -38,7 +41,7 @@ export const factsList = (facts) =>
 
 export function resultsPane({ tool, select, examples }) {
   // The tabs are there before the first result.
-  const titles = [["summary", "Summary"], ...tool.tabs];
+  const titles = [["summary", tool.summary ?? "Summary"], ...tool.tabs];
   const verdict = h("span", { class: "overall", role: "status" });
   const body = h("div", { class: "results-body", id: "results-body", role: "tabpanel", tabindex: "0" });
   const tabs = titles.map(([id, title]) => {
@@ -75,15 +78,16 @@ export function resultsPane({ tool, select, examples }) {
     if (!shown) return [];
     if (shown.status === "blank") {
       return [h("div", { class: "invite" },
-        h("h2", {}, "Type or paste a traverse"),
-        h("p", {}, "The plan and the results appear as you enter the values. To paste, copy the station, angle and distance columns from a spreadsheet and select the first cell of the observations."),
+        h("h2", {}, tool.invite.title),
+        h("p", {}, tool.invite.text),
         h("div", { class: "row" }, examples()))];
     }
     if (shown.status !== "done") return [todo(shown.problems)];
     const { view } = shown;
     if (view.unsolved) return [h("div", { class: "invite" }, h("h2", {}, "There is no solution"), h("p", {}, view.unsolved))];
     if (current !== "summary") {
-      return view.tabs.find((t) => t.id === current).tables.map((t) => dataTable(t, select));
+      const tab = view.tabs.find((t) => t.id === current);
+      return [...tab.tables.map((t) => dataTable(t, select)), tab.note ? h("p", { class: "table-note" }, tab.note) : null].filter(Boolean);
     }
     let first = null;
     if (view.checkFirst) {
@@ -92,7 +96,7 @@ export function resultsPane({ tool, select, examples }) {
         ". Measure it again, or check it against the field book.");
       first.querySelector("button").addEventListener("click", () => select(view.checkFirst.path, true));
     }
-    return [h("div", { class: "summary" }, first, h("div", {}, checksTable(view.checks)), factsList(view.facts))];
+    return [h("div", { class: "summary" }, first, h("div", {}, checksTable(view.checks)), factsList(view.facts)), ...(view.more?.() ?? [])];
   }
   function todo(problems) {
     const wrong = problems.filter((p) => !p.missing);
@@ -118,8 +122,9 @@ export function resultsPane({ tool, select, examples }) {
       shown = next;
       const view = next.status === "done" ? next.view : null;
       const graded = view && !view.unsolved;
-      verdict.textContent = graded ? (view.pass ? "Pass" : "Fail") : "";
-      verdict.className = `overall ${graded ? (view.pass ? "pass" : "fail") : ""}`;
+      const words = graded ? verdictOf(view.pass) : "";
+      verdict.textContent = words;
+      verdict.className = `overall ${words.toLowerCase().replace(" ", "-")}`;
       for (const [id, tab] of tabs) tab.disabled = id !== "summary" && !graded;
       const keep = body.scrollTop;
       render();

@@ -165,7 +165,7 @@ tr:hover .remove, tr.active .remove, .remove:focus { opacity: 1; }
 .grow { flex: 1; }
 .plan-foot button { min-height: 25px; padding: 0 9px; }
 .toggle::before { content: ""; width: 14px; margin-right: 7px; border-top: 2px solid var(--bad); }
-.toggle:nth-of-type(2)::before { height: 9px; border: 1.5px solid #96660a; border-radius: 50%; background: #f5b94266; }
+.toggle.ellipses::before { height: 9px; border: 1.5px solid #96660a; border-radius: 50%; background: #f5b94266; }
 .toggle[aria-pressed="false"] { color: var(--quiet); background: var(--chrome); }
 .toggle[aria-pressed="false"]::before { opacity: .3; }
 .enlarge { display: flex; align-items: center; }
@@ -202,8 +202,10 @@ tr:hover .remove, tr.active .remove, .remove:focus { opacity: 1; }
 .tabs button:hover:enabled { color: var(--navy); }
 .tabs [aria-selected="true"] { border-color: var(--navy); color: var(--navy); }
 .overall { margin-left: auto; font-weight: 700; }
-.overall.pass, .overall.fail, .verdict { padding: 3px 14px; border-radius: 3px; color: #fff; background: var(--good); }
+.overall:not(:empty), .verdict { padding: 3px 14px; border-radius: 3px; color: #fff; background: var(--good); }
 .overall.fail, .fail .verdict { background: var(--bad); }
+.overall.no-check, .no-check .verdict { background: var(--quiet); }
+.table-note { position: sticky; left: 0; padding: 9px 16px; color: var(--quiet); }
 .results-body { flex: 1; min-height: 0; overflow: auto; }
 .results-body:focus-visible { outline-offset: -2px; }
 .data { width: 100%; border-collapse: collapse; }
