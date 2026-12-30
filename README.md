@@ -42,7 +42,7 @@ Rust version and the WebAssembly target. The tests of the site need
 [Node.js](https://nodejs.org) 22.15 or later and Chrome or Chromium. There are no packages to install.
 
 ```bash
-cargo install wasm-bindgen-cli --version 0.2.129 --locked
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
 
 cargo test                                     # the calculation
 ./build.sh                                     # builds the site into dist/

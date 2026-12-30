@@ -13,23 +13,21 @@ The published calculator also contains parts of the Rust standard library (MIT O
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | matrixmultiply | 0.3.11 | MIT OR Apache-2.0 |
 | memchr | 2.8.4 | Unlicense OR MIT |
-| nalgebra | 0.34.2 | Apache-2.0 |
+| nalgebra | 0.35.0 | Apache-2.0 |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 |
 | num-rational | 0.4.2 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
-| once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | rawpointer | 0.2.1 | MIT OR Apache-2.0 |
-| safe_arch | 0.7.4 | Zlib OR Apache-2.0 OR MIT |
 | serde | 1.0.230 | MIT OR Apache-2.0 |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
-| simba | 0.9.1 | Apache-2.0 |
+| simba | 0.10.2 | Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| wasm-bindgen | 0.2.129 | MIT OR Apache-2.0 |
-| wasm-bindgen-shared | 0.2.129 | MIT OR Apache-2.0 |
-| wide | 0.7.33 | Zlib OR Apache-2.0 OR MIT |
+| wasm-bindgen | 0.2.131 | MIT OR Apache-2.0 |
+| wasm-bindgen-shared | 0.2.131 | MIT OR Apache-2.0 |
+| wide | 1.8.0 | Zlib OR Apache-2.0 OR MIT |
 | zmij | 1.0.23 | MIT |
 
 ## Used only to build or test
@@ -103,7 +101,6 @@ These crates are not in the published calculator.
 | nom | 8.0.0 | MIT |
 | nom_locate | 5.0.0 | MIT |
 | once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 |
-| paste | 1.0.15 | MIT OR Apache-2.0 |
 | peg | 0.6.3 | MIT |
 | peg-macros | 0.6.3 | MIT |
 | peg-runtime | 0.6.3 | MIT |
@@ -153,8 +150,8 @@ These crates are not in the published calculator.
 | utf8parse | 0.2.2 | Apache-2.0 OR MIT |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT |
 | walkdir | 2.5.1 | Unlicense OR MIT |
-| wasm-bindgen-macro | 0.2.129 | MIT OR Apache-2.0 |
-| wasm-bindgen-macro-support | 0.2.129 | MIT OR Apache-2.0 |
+| wasm-bindgen-macro | 0.2.131 | MIT OR Apache-2.0 |
+| wasm-bindgen-macro-support | 0.2.131 | MIT OR Apache-2.0 |
 | winapi-util | 0.1.11 | Unlicense OR MIT |
 | windows-link | 0.101.0 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
@@ -421,7 +418,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### itoa, once_cell, serde, serde_core, serde_json, unicode-ident, zmij
+### itoa, serde, serde_core, serde_json, unicode-ident, zmij
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -773,20 +770,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### safe_arch
-
-```text
-MIT License
-
-Copyright (c) 2023 Daniel "Lokathor" Gee.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice (including the next paragraph) shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
 ### typenum
 
 ```text
@@ -816,15 +799,25 @@ SOFTWARE.
 ### wide
 
 ```text
-Copyright (c) 2020 Daniel "Lokathor" Gee.
+MIT License
 
-This software is provided 'as-is', without any express or implied warranty. In no event will the authors be held liable for any damages arising from the use of this software.
+Copyright (c) 2020 Daniel "Lokathor" Gee
 
-Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
-
-3. This notice may not be removed or altered from any source distribution.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
