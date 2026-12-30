@@ -86,13 +86,22 @@ const steps = [
     await w.page.click(".switch-tool");
     await w.page.until(`location.pathname.includes("least-squares") && document.documentElement.dataset.ready`);
   }],
+  // Each reader has other fonts, so the layout must also be right with wide letters.
+  [/^the font is (usual|wide)$/, async (w, font) => {
+    if (font === "wide") {
+      await w.page.evaluate(`(() => { const s = new CSSStyleSheet(); s.replaceSync('* { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: .1em !important; }');
+        document.adoptedStyleSheets = [s]; return new Promise((done) => setTimeout(done, 100)); })()`);
+    }
+  }],
+  [/^no heading or value is cut off$/, async (w) => {
+    assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll(".sheet th, .sheet input[type=text], .common .turn, .setting input, .tabs button, .plan-size")]
+      .filter((i) => i.offsetWidth && i.scrollWidth > i.clientWidth + 1).map((i) => i.value || i.textContent)`), []);
+  }],
   // The grid transformation
   [/^the common points, the list, the plan and the results are all visible$/, async (w) => {
     for (const part of [".common tbody tr:nth-child(4) .turn", ".common-pane .settings", ".source .data tbody tr:nth-child(3)", ".points-pane > .settings:last-child", ".plan-area .plan", ".checks .verdict"]) {
       assert.ok(await w.page.evaluate(visible(part)), part);
     }
-    // No coordinate is cut off.
-    assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll(".common [data-path], .common .turn, .common th")].filter((i) => i.scrollWidth > i.clientWidth + 1).map((i) => i.value ?? i.textContent)`), []);
   }],
   [/^I open the file "(.*)" with:$/, (w, name, text) => drop(w, name, quote(text))],
   [/^I open a transformation with (\d+) common points$/, async (w, points) => {

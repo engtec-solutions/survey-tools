@@ -6,13 +6,17 @@ Feature: Converting coordinates between two grids in the browser
   Scenario Outline: The tool fills the screen without a scroll bar on the page
     Given a screen of <width> by <height>
     When I open the "grid-transformation" tool with the example "site-grid"
+    And the font is <font>
     Then the page does not scroll
     And the common points, the list, the plan and the results are all visible
+    And no heading or value is cut off
 
     Examples:
-      | width | height |
-      | 1920  | 1080   |
-      | 1366  | 768    |
+      | width | height | font  |
+      | 1920  | 1080   | usual |
+      | 1366  | 768    | usual |
+      | 1920  | 1080   | wide  |
+      | 1366  | 768    | wide  |
 
   Scenario: Common points are pasted, and a file is dropped on the page
     Given I open the "grid-transformation" tool
