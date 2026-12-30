@@ -12,7 +12,8 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ./build.sh
-npm test                # needs Node.js 22.15 or later, and no packages
+npm ci                  # needs Node.js 22.15 or later. Installs axe-core for the tests
+npm test
 npm run test:browser    # needs Chrome or Chromium
 ```
 
@@ -35,18 +36,33 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
   | `features/grid` | The calculation of the grid transformation | `crates/core/tests/grid_acceptance.rs` |
   | `features/app` | Entry, copy and paste, files and results | `tests/app.test.js` |
   | `features/browser` | The screen and the keyboard | `tests/browser.test.js` |
+  | `features/accessible` | The accessible version, and the version that a visitor gets | `tests/accessible.test.js` |
 
 - All of the calculation is in `crates/core`. The site and the command line tool only show results.
 - Do not round during a calculation.
 - Text on the screen is plain English with UK spelling: short sentences, one meaning, no idioms.
 - The site makes no request to any other site. "Report a problem" is a link that the user follows. It has no tracking and no cookies.
-- A tool fills the screen. On a desktop screen the page does not scroll: only a pane can.
+- A tool has a full version and an accessible version. A change in one is made in the other too, and both show the same results.
+- A tool of the full version fills the screen. On a desktop screen the page does not scroll: only a pane can.
 - Readers have different fonts. A column gets its width from `data-room`, the widest usual value, and
   not from a number of pixels. The browser tests also use a wide font.
 - Results and drawings change as the user types. There is no "calculate" button.
 - Everything can be done from the keyboard, focus is visible and every control has a label.
 - The versions of the `wasm-bindgen` crate and tool must be the same. Change the version in
   `crates/wasm/Cargo.toml` and in the README.
+
+## The accessible version
+
+- It must meet WCAG 2.2 at level AA. `tests/tour.js` goes through every page and state for the
+  automatic checks. Add each new page and state to it. Do not switch off a rule.
+- Automatic checks do not find everything. Look at a changed page on a phone, and use it with a
+  screen reader.
+- Build a page from the components in `web/accessible/js/parts.js`: fields with labels and hints,
+  errors, summaries, tables and buttons. They follow the patterns of the GOV.UK Design System. Do not
+  use the crown, the typeface or the colours of GOV.UK.
+- One page has one task and one column. It never scrolls sideways, from 320 pixels.
+- Everything that a user can press is at least 24 pixels high and wide. Buttons and fields are 44.
+- Never use only a colour to give a meaning.
 
 ## Adding a tool
 
@@ -59,9 +75,11 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
    `data-tool`.
 4. Add a drawing for the front page in `web/js/home.js`.
 5. Give `reportData` a function that describes the state, for "Report a problem".
-6. Add the scenarios.
+6. Make the accessible version: a page in `web/accessible/<id>/` and a module that exports
+   `mount(entry, site)`, as `web/accessible/js/transformation.js` does. Add it to `tests/tour.js`.
+7. Add the scenarios.
 
-The header, the front page and the offline copy then have the new tool.
+The headers, the front pages and the offline copy then have the new tool.
 
 ## Commits
 
