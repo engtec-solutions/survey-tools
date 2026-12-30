@@ -13,7 +13,7 @@ pub const DEFAULT_CHI_SQUARED_PERCENT: f64 = 5.0;
 pub const DEFAULT_RESIDUAL_LIMIT: f64 = 4.0;
 
 /// A larger coordinate or distance than this, in metres, is certainly a mistake.
-const MAX_COORDINATE: f64 = 100_000_000.0;
+pub(crate) const MAX_COORDINATE: f64 = 100_000_000.0;
 const MAX_DISTANCE: f64 = 100_000.0;
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -150,14 +150,14 @@ impl Traverse {
 }
 
 #[derive(Default)]
-struct Problems(Vec<InputError>);
+pub(crate) struct Problems(pub(crate) Vec<InputError>);
 
 impl Problems {
-    fn value(&mut self, field: impl Into<String>, message: impl Into<String>) {
+    pub(crate) fn value(&mut self, field: impl Into<String>, message: impl Into<String>) {
         self.add("value", field.into(), message.into());
     }
 
-    fn structure(&mut self, field: impl Into<String>, message: impl Into<String>) {
+    pub(crate) fn structure(&mut self, field: impl Into<String>, message: impl Into<String>) {
         self.add("structure", field.into(), message.into());
     }
 
@@ -459,7 +459,13 @@ fn sigma(p: &mut Problems, raw: RawSigma) -> Sigma {
     }
 }
 
-fn in_range(p: &mut Problems, field: &str, what: &str, v: f64, (min, max): (f64, f64)) -> f64 {
+pub(crate) fn in_range(
+    p: &mut Problems,
+    field: &str,
+    what: &str,
+    v: f64,
+    (min, max): (f64, f64),
+) -> f64 {
     if !(min..=max).contains(&v) {
         p.value(field, format!("{what} must be from {min} to {max}."));
     }

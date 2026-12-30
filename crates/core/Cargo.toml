@@ -18,3 +18,7 @@ tokio = { version = "1", features = ["macros", "rt"] }
 [[test]]
 name = "acceptance"
 harness = false
+
+[[test]]
+name = "grid_acceptance"
+harness = false
