@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::angle::{dms_to_deg, Point};
 
 pub const DEFAULT_K: f64 = 10.0;
+/// Probability of error of the chi-squared test, in per cent.
+pub const DEFAULT_CHI_SQUARED_PERCENT: f64 = 5.0;
+/// Largest residual that is accepted, as a multiple of its own standard error.
+pub const DEFAULT_RESIDUAL_LIMIT: f64 = 4.0;
 
 /// A larger coordinate or distance than this, in metres, is certainly a mistake.
 const MAX_COORDINATE: f64 = 100_000_000.0;
@@ -55,6 +59,8 @@ struct RawTraverse {
     station_ids: Vec<String>,
     sigma: Option<RawSigma>,
     misclosure_k: Option<f64>,
+    chi_squared_percent: Option<f64>,
+    residual_limit: Option<f64>,
 }
 
 /// One reason why the input was refused.
@@ -117,6 +123,10 @@ pub struct Traverse {
     pub sigma: Sigma,
     /// Factor K, in seconds, of the allowable misclosure K x sqrt(number of angles).
     pub misclosure_k: f64,
+    /// Probability of error of the chi-squared test of the variance factor, in per cent.
+    pub chi_squared_percent: f64,
+    /// An observation is flagged when its residual, divided by its own standard error, is larger.
+    pub residual_limit: f64,
 }
 
 impl Traverse {
@@ -211,6 +221,21 @@ fn check(raw: RawTraverse) -> Result<Traverse, Vec<InputError>> {
         raw.misclosure_k.unwrap_or(DEFAULT_K),
         (0.1, 3600.0),
     );
+    let chi_squared_percent = in_range(
+        &mut p,
+        "chi_squared_percent",
+        "The probability of error",
+        raw.chi_squared_percent
+            .unwrap_or(DEFAULT_CHI_SQUARED_PERCENT),
+        (0.1, 50.0),
+    );
+    let residual_limit = in_range(
+        &mut p,
+        "residual_limit",
+        "The residual limit",
+        raw.residual_limit.unwrap_or(DEFAULT_RESIDUAL_LIMIT),
+        (1.0, 10.0),
+    );
 
     if !p.0.is_empty() {
         return Err(p.0);
@@ -226,6 +251,8 @@ fn check(raw: RawTraverse) -> Result<Traverse, Vec<InputError>> {
         distances,
         sigma,
         misclosure_k,
+        chi_squared_percent,
+        residual_limit,
     })
 }
 
@@ -487,6 +514,7 @@ mod tests {
         assert_eq!(t.name, "Test");
         assert_eq!(t.sigma, Sigma::default());
         assert_eq!(t.misclosure_k, 10.0);
+        assert_eq!((t.chi_squared_percent, t.residual_limit), (5.0, 4.0));
         assert!(!t.is_loop());
         assert_eq!((t.back_id(0), t.forward_id(0)), ("R1", "B"));
         assert_eq!((t.back_id(1), t.forward_id(1)), ("A", "C"));
@@ -563,6 +591,13 @@ mod tests {
             ["sigma.dist_ppm"]
         );
         assert_eq!(refused("/misclosure_k", json!(0)), ["misclosure_k"]);
+        for percent in [json!(0), json!(95)] {
+            assert_eq!(
+                refused("/chi_squared_percent", percent),
+                ["chi_squared_percent"]
+            );
+        }
+        assert_eq!(refused("/residual_limit", json!(0)), ["residual_limit"]);
     }
 
     #[test]

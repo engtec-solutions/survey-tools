@@ -6,6 +6,7 @@
 
 pub mod angle;
 pub mod bowditch;
+pub mod chi_squared;
 pub mod input;
 pub mod least_squares;
 pub mod report;

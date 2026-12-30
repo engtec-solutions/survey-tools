@@ -33,6 +33,40 @@ Feature: Least squares adjustment
     Then there are 3 degrees of freedom
     And the variance factor is 0.6667
 
+  # The limits of sigma0 are in Schofield and Breach, Engineering Surveying, 6th edition, 7.9.2.
+  Scenario Outline: The variance factor has a one-sided chi-squared test
+    Given the probability of error of the chi-squared test is <percent>%
+    When the traverse is calculated
+    Then the limit of the variance factor is <factor> and the limit of sigma0 is <sigma0>
+    And the chi-squared test is passed
+
+    Examples:
+      | percent | factor | sigma0 |
+      | 10.0    | 2.084  | 1.44   |
+      | 5.0     | 2.605  | 1.61   |
+      | 2.0     | 3.279  | 1.81   |
+      | 1.0     | 3.782  | 1.94   |
+
+  Scenario Outline: The probability decides if the same observations pass
+    Given distance 1 is 100.006 m
+    And distance 2 is 100.002 m
+    And the probability of error of the chi-squared test is <percent>%
+    When the traverse is calculated
+    Then the variance factor is 2.6667
+    And the chi-squared test is <verdict>
+
+    Examples:
+      | percent | verdict |
+      | 5.0     | failed  |
+      | 2.0     | passed  |
+
+  Scenario: A small variance factor passes
+    Given distance 1 is 100.000 m
+    And distance 2 is 100.000 m
+    When the traverse is calculated
+    Then the variance factor is 0.0000
+    And the chi-squared test is passed
+
   Scenario: Standard errors and the error ellipse
     When the traverse is calculated
     Then the unscaled standard errors of "B" are E 1.414 mm and N 0.990 mm

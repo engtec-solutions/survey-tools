@@ -17,6 +17,7 @@ import sys
 
 import numpy as np
 from scipy.optimize import least_squares
+from scipy.stats import chi2
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CLI = ROOT / "target" / "debug" / "traverse-cli"
@@ -119,6 +120,13 @@ def compare(t):
     x, v, cov, redundancy, factor = adjust(t, approx)
     assert l["degrees_of_freedom"] == len(v) - len(x) == 3
     check("variance factor (ratio - 1)", l["variance_factor"] / factor, 1, 1e-4)
+    test, percent = l["chi_squared_test"], t.get("chi_squared_percent", 5)
+    critical = chi2.ppf(1 - percent / 100, len(v) - len(x))
+    check("chi-squared critical value", test["critical_value"], critical, 1e-8)
+    check("limit of sigma0", test["sigma0_limit"], math.sqrt(critical / (len(v) - len(x))), 1e-8)
+    if abs(v @ v / critical - 1) > 1e-4:
+        assert test["within_limit"] == (v @ v <= critical), t["name"]
+    limit = t.get("residual_limit", 4)
     for i, s in enumerate(l["stations"]):
         e, n = approx[i].real * 1000 + x[2 * i], approx[i].imag * 1000 + x[2 * i + 1]
         check("least squares coordinates (mm)", s["e_m"] * 1000, e, 1e-2)
@@ -142,6 +150,8 @@ def compare(t):
         check("redundancy", row["redundancy"], ri, 1e-4)
         if ri > 0.01:
             check("standardised residual", row["standardised_residual"], vi / math.sqrt(ri), 1e-2)
+            if abs(abs(vi) / math.sqrt(ri) - limit) > 1e-2:
+                assert row["flagged"] == (abs(vi) / math.sqrt(ri) > limit), t["name"]
     return worst
 
 
@@ -197,6 +207,7 @@ def random_traverse(rng, number):
         "angles": [{"at": i, "dms": a} for i, a in zip(ids, angles)],
         "legs": [{"from": a, "to": b, "dist": d} for a, b, d in zip(ids, ids[1:], dist)],
         "station_ids": ids, "sigma": sigma,
+        "chi_squared_percent": rng.choice([10, 5, 2, 1]), "residual_limit": rng.choice([2, 3, 4]),
     }
 
 

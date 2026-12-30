@@ -44,6 +44,11 @@ Feature: Invalid input is refused
       | 120 60 00 | from 0 to 59       |
       | 120 10 60 | less than 60       |
 
+  Scenario: A probability of error is not possible
+    Given the probability of error of the chi-squared test is 95.0%
+    When the traverse is calculated
+    Then "chi_squared_percent" is refused with the message "from 0.1 to 50"
+
   Scenario: Every problem is reported at once
     Given distance 1 is missing
     And angle 3 is "120 75 00"
