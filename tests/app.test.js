@@ -22,9 +22,10 @@ const { history } = await import("../web/js/history.js");
 const { clearBlock, copyBlock, pasteBlock, pasteControl, pasteObservations, readBlock } = await import("../web/js/paste.js");
 const { fromEntry, fromResult } = await import("../web/js/plan-model.js");
 const { fromText, toText } = await import("../web/js/store.js");
-const { SITE, TOOLS, VERSION } = await import("../web/js/tools.js");
+const { SITE, TOOLS } = await import("../web/js/tools.js");
 const modules = new Map(await Promise.all(TOOLS.map(async (tool) => [tool.id, (await tool.load()).tool])));
 const g = await import("../web/js/transformation/state.js");
+const problem = await import("../web/js/problem.js");
 const lists = await import("../web/js/transformation/list.js");
 const { convertedTab, formula, results: gridResults, route } = await import("../web/js/transformation/results.js");
 const { convertPoints, fitGrid } = await import("../web/js/calculator.js");
@@ -134,7 +135,46 @@ const steps = [
       assert.ok(page.includes(`<title>${title} | ${SITE}</title>`) && page.includes(`data-tool="${id}"`), id);
     }
   }],
-  [/^the version on the screen is the version of the calculator$/, () => assert.equal(text("Cargo.toml").match(/^version = "(.*)"$/m)[1], VERSION)],
+  [/^the built site has the version of the calculator and the commit$/, async () => {
+    const { VERSION, COMMIT } = await import("../dist/js/build.js");
+    assert.equal(text("Cargo.toml").match(/^version = "(.*)"$/m)[1], VERSION);
+    assert.match(COMMIT, /^([0-9a-f]{7})?$/);
+    assert.equal(problem.versionText(VERSION, COMMIT), `v${VERSION}${COMMIT ? ` · ${COMMIT}` : ""}`);
+  }],
+  [/^the site without a build says "(.*)"$/, (w, words) => assert.equal(problem.versionText(), words)],
+  // Reporting a problem
+  [/^a problem with the "(.*)" tool: "(.*)"$/, (w, tool, what) => {
+    w.problem = { tool, what, expected: "", version: "v1.2.3 · abc1234", browser: "Test browser", size: "1366 × 768", errors: [], data: null };
+  }],
+  [/^the data is the example "(.*)"$/, (w, name) => { w.problem.data = { file: JSON.parse(text(`examples/${name}.json`)) }; }],
+  [/^the data is a transformation with (\d+) common points$/, (w, points) => {
+    const file = JSON.parse(text("examples/grid/site-grid.json"));
+    w.problem.data = { file: { ...file, common_points: Array.from({ length: Number(points) }, (_, i) => ({ ...file.common_points[0], id: `P${i}` })) } };
+  }],
+  [/^the description is (\d+) characters long$/, (w, length) => { w.problem.what = "é ".repeat(length / 2); }],
+  [/^the data has a name with backticks$/, (w) => { w.problem.data = { file: { name: "```` x" } }; }],
+  [/^the program had the error "(.*)"$/, (w, message) => {
+    const target = new EventTarget();
+    problem.watch(target);
+    target.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason: { message } }));
+    w.problem.errors = problem.recorded();
+  }],
+  [/^the report fits in the address$/, (w) => assert.ok(problem.compose(w.problem).fits)],
+  [/^the report does not fit in the address$/, (w) => assert.ok(!problem.compose(w.problem).fits)],
+  [/^the address is not too long$/, (w) => assert.ok(encodeURIComponent(problem.compose(w.problem).url).length <= problem.LONGEST)],
+  [/^the address fills in only boxes of the GitHub form$/, (w) => {
+    const query = new URL(problem.compose(w.problem).url).searchParams;
+    const form = text(`.github/ISSUE_TEMPLATE/${query.get("template")}`);
+    assert.match(form, /^labels: \[bug\]$/m);
+    const boxes = [...form.matchAll(/^ {4}id: (.*)$/gm)].map((m) => m[1]);
+    for (const key of query.keys()) assert.ok(["template", "title", ...boxes].includes(key), key);
+  }],
+  [/^the title is "(.*)"$/, (w, title) => assert.equal(problem.compose(w.problem).title, title)],
+  [/^the report has "(.*)"$/, (w, words) => assert.ok(problem.compose(w.problem).text.includes(words), problem.compose(w.problem).text)],
+  [/^the data in the report is the whole file$/, (w) => {
+    const [, , data] = problem.compose(w.problem).text.match(/^(`{3,})json\n([^]*)\n\1$/m);
+    assert.deepEqual(JSON.parse(data), w.problem.data.file);
+  }],
   [/^I use the "(.*)" tool$/, (w, id) => { w.tool = modules.get(id); }],
   [/^the result tabs are "(.*)"$/, (w, titles) => {
     assert.equal(["Summary", ...w.tool.tabs.map(([, title]) => title)].join(", "), titles);

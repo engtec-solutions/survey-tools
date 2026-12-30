@@ -1,4 +1,5 @@
 // The scenarios in features/browser. They use the built site in dist/ and an installed Chrome.
+// The site is in a folder of the server, as on GitHub Pages, so an absolute link does not work.
 
 import assert from "node:assert/strict";
 import { after } from "node:test";
@@ -11,7 +12,7 @@ const path = (folder) => fileURLToPath(new URL(`../${folder}`, import.meta.url))
 const chrome = findChrome();
 // Without a browser the scenarios are skipped. In CI that would hide a problem, so it fails there.
 if (!chrome && process.env.CI) throw new Error("Chrome was not found. Set CHROME to the program.");
-const site = chrome && await serve(path("dist"));
+const site = chrome && await serve(path("dist"), "/survey-tools/");
 const browser = chrome && await launch(chrome);
 after(async () => {
   await browser?.stop();
@@ -94,6 +95,10 @@ const steps = [
     assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll(".common [data-path], .common .turn, .common th")].filter((i) => i.scrollWidth > i.clientWidth + 1).map((i) => i.value ?? i.textContent)`), []);
   }],
   [/^I open the file "(.*)" with:$/, (w, name, text) => drop(w, name, quote(text))],
+  [/^I open a transformation with (\d+) common points$/, async (w, points) => {
+    await drop(w, "many.json", `JSON.stringify({ common_points: Array.from({ length: ${points} }, (_, i) => ({ id: "P" + i, a: { e: i, n: i * i }, b: { e: i, n: i * i } })) })`);
+    await w.page.until(shows("#message", "many.json is open"));
+  }],
   [/^I open a file of (\d+) points$/, async (w, points) => {
     await drop(w, "long.csv", `["Point,Easting,Northing,Code", ...Array.from({ length: ${points} }, (_, i) => \`P\${i},\${463200 + (i % 300) / 2},\${318400 + Math.floor(i / 300) / 2},X\`)].join("\\n")`);
   }],
@@ -127,6 +132,38 @@ const steps = [
     await w.page.open(`${site.address}grid-transformation/`);
     await w.page.until(`document.querySelector(".overall").textContent`);
   }],
+  // Reporting a problem. GitHub is never opened: the test keeps the address of the link.
+  [/^the version is shown$/, (w) => w.page.until(`/^v\\d+\\.\\d+\\.\\d+( · [0-9a-f]{7})?$/.test(document.querySelector(".bar .version").textContent) && document.querySelector(".bar .version").getBoundingClientRect().width > 0`)],
+  [/^I report a problem$/, async (w) => {
+    await w.page.evaluate(`addEventListener("click", (e) => { const a = e.target.closest("a[target=_blank]"); if (a && !e.defaultPrevented) { e.preventDefault(); window.opened = a.href; } })`);
+    await w.page.click(".report-problem");
+  }],
+  [/^I write that "(.*)" happened$/, async (w, text) => {
+    await w.page.click(".problem textarea");
+    await w.page.type(text);
+  }],
+  [/^the report (does not have|has) "(.*)"$/, async (w, not, words) => assert.equal(await w.page.evaluate(shows(".problem pre", words)), not === "has")],
+  [/^I untick "Include my data"$/, (w) => w.page.click(".problem .tick input")],
+  [/^the program has an error "(.*)"$/, async (w, text) => {
+    await w.page.evaluate(`dispatchEvent(new ErrorEvent("error", { message: ${quote(text)}, cancelable: true }))`);
+  }],
+  [/^I follow the link "(Open the form on GitHub|Copy the report and open GitHub)"$/, async (w, text) => {
+    assert.equal(await w.page.evaluate(`document.querySelector(".problem a").textContent`), text);
+    await w.page.click(".problem a");
+  }],
+  [/^GitHub is not opened$/, async (w) => assert.equal(await w.page.evaluate(`window.opened ?? null`), null)],
+  [/^GitHub is opened with what the report shows$/, async (w) => {
+    const url = new URL(await w.page.evaluate("window.opened"));
+    assert.equal(url.origin + url.pathname, "https://github.com/engtec-solutions/survey-tools/issues/new");
+    const shown = await w.page.evaluate(`document.querySelector(".problem pre").textContent`);
+    const value = (key) => url.searchParams.get(key);
+    assert.equal(shown, `${value("title")}\n\n### What happened?\n\n${value("what")}\n\n### Details\n\n${value("details")}`);
+  }],
+  [/^the clipboard has the whole report$/, async (w) => {
+    const shown = await w.page.evaluate(`document.querySelector(".problem pre").textContent`);
+    assert.ok(shown.endsWith(await w.page.clipboard()) && (await w.page.clipboard()).length > 3000);
+  }],
+  [/^the dialog says "(.*)"$/, (w, words) => w.page.until(shows(".problem", words))],
   // Blocks of cells. A place is a row and a column, both from 0.
   [/^I drag from (\d+),(\d+) to (\d+),(\d+)$/, (w, a, b, c, d) => w.page.drag(spot(a, b), spot(c, d))],
   [/^I (Shift\+)?click (\d+),(\d+)$/, (w, shift, r, c) => w.page.click(spot(r, c), shift ? 8 : 0)],

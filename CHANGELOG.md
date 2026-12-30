@@ -6,13 +6,10 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
-These changes are for version 0.1.0.
+These changes are for version 0.2.0.
 
 ### Added
 
-- Bowditch adjustment of link and closed loop traverses, with every step shown.
-- Least squares adjustment by variation of coordinates, with residuals, standard errors, error
-  ellipses and flags for possible mistakes.
 - Engtec Survey Tools, a site with one screen for each tool:
   - a Bowditch traverse tool and a least squares traverse tool, which share one traverse;
   - a table for the observations that works like a spreadsheet, with paste from Excel, undo and
@@ -33,6 +30,19 @@ These changes are for version 0.1.0.
 - Blocks of cells in the tables: select them with the mouse or the keyboard, then copy, cut, clear or
   paste them. Blocks of the results can be copied too.
 - An optional `min_ratio` member in the traverse file, for the accuracy ratio that is required.
+- The version and the commit at the top of every page.
+- "Report a problem", which fills in a GitHub form with the version, the browser and the data that is
+  entered. The user sees the whole report first, and can leave the data out.
+
+## 0.1.0
+
+The first version. It was not published.
+
+### Added
+
+- Bowditch adjustment of link and closed loop traverses, with every step shown.
+- Least squares adjustment by variation of coordinates, with residuals, standard errors, error
+  ellipses and flags for possible mistakes.
 - A simple version of the traverse adjustment as one page, with both methods and a comparison.
 - `traverse-cli`, a command line tool that prints the full result as JSON.
 - User stories as Gherkin scenarios, which run with the tests.

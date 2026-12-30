@@ -40,6 +40,20 @@ export function download(name, type, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Copies text during a click. Gives false if the browser does not allow it. */
+export function copyText(text) {
+  let done = false;
+  const put = (event) => {
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", text);
+    done = true;
+  };
+  document.addEventListener("copy", put, true);
+  document.execCommand("copy");
+  document.removeEventListener("copy", put, true);
+  return done;
+}
+
 /** A safe file name from a name that the user typed. */
 export function fileName(name, usual = "traverse") {
   const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");

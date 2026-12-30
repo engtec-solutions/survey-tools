@@ -19,6 +19,10 @@ mkdir dist
 cp -r web/. dist/
 cp -r examples dist/examples
 cp THIRD-PARTY-NOTICES.md dist/third-party-notices.txt
+# The version of the site. Without git there is no commit.
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+commit=$([ ! -e .git ] || git rev-parse --short=7 HEAD)
+printf 'export const VERSION = "%s";\nexport const COMMIT = "%s";\n' "$version" "$commit" > dist/js/build.js
 wasm-bindgen --target web --no-typescript --out-dir dist/pkg \
   target/wasm32-unknown-unknown/release/traverse_wasm.wasm
 

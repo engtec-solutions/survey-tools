@@ -1321,14 +1321,14 @@ dependencies = [
 
 [[package]]
 name = "traverse-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "traverse-core",
 ]
 
 [[package]]
 name = "traverse-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cucumber",
  "nalgebra",
@@ -1339,7 +1339,7 @@ dependencies = [
 
 [[package]]
 name = "traverse-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "traverse-core",
  "wasm-bindgen",

@@ -18,10 +18,12 @@ export function findChrome() {
   return NAMES.find((name) => spawnSync(name, ["--version"]).status === 0) ?? null;
 }
 
-/** Serves a folder on a free port of this computer. */
-export async function serve(folder) {
+/** Serves a folder on a free port of this computer, below the path `base`. */
+export async function serve(folder, base = "/") {
   const server = createServer(async (request, response) => {
     let path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
+    if (!path.startsWith(base)) return void response.writeHead(404).end();
+    path = path.slice(base.length - 1);
     if (path.endsWith("/")) path += "index.html";
     try {
       const body = await readFile(join(folder, path));
@@ -31,7 +33,7 @@ export async function serve(folder) {
     }
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { address: `http://127.0.0.1:${server.address().port}/`, stop: () => { server.close(); server.closeAllConnections(); } };
+  return { address: `http://127.0.0.1:${server.address().port}${base}`, stop: () => { server.close(); server.closeAllConnections(); } };
 }
 
 export async function launch(chrome) {

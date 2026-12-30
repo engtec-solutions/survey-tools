@@ -1,6 +1,7 @@
 name: Report a problem
 description: A wrong result, an unclear message or a page that does not work
 labels: [bug]
+# "Report a problem" in the app fills in these boxes by their id. See web/js/problem.js.
 body:
   - type: markdown
     attributes:
@@ -8,17 +9,15 @@ body:
   - type: textarea
     id: what
     attributes:
-      label: What happened, and what did you expect?
+      label: What happened?
     validations:
       required: true
   - type: textarea
-    id: file
+    id: expected
     attributes:
-      label: Traverse file
-      description: Select "Save" in the tool. Then paste the contents of the file here.
-      render: json
-  - type: input
-    id: browser
+      label: What did you expect?
+  - type: textarea
+    id: details
     attributes:
-      label: Browser and device
-      placeholder: Firefox on an Android phone
+      label: Details
+      description: The app fills this in. If you start here, give the tool, the version at the top of the page, and your browser. You can also paste a file from "Save".

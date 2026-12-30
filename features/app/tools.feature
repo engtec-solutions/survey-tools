@@ -10,7 +10,8 @@ Feature: A site of separate surveying tools
       | least-squares       | Least squares traverse |
       | grid-transformation | Grid transformation    |
     And every tool has a page with its title
-    And the version on the screen is the version of the calculator
+    And the built site has the version of the calculator and the commit
+    And the site without a build says "dev"
 
   Scenario: Bowditch shows only Bowditch results
     Given the example "link-traverse"
