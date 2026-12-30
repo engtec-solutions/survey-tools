@@ -20,6 +20,9 @@ These changes are for version 0.1.0.
   - a plan that moves and zooms and that shows the misclosure and the error ellipses;
   - results that change as the user types, with a pass or fail against the chosen limits;
   - traverse files, CSV export, a printed report and use without a connection.
+- A one-sided chi-squared test of the variance factor, at 5% unless another probability is chosen,
+  and a limit of 4 for standardised residuals, which can also be changed. The optional members
+  `chi_squared_percent` and `residual_limit` keep these choices in the traverse file.
 - An optional `min_ratio` member in the traverse file, for the accuracy ratio that is required.
 - A simple version of the traverse adjustment as one page, with both methods and a comparison.
 - `traverse-cli`, a command line tool that prints the full result as JSON.

@@ -107,8 +107,18 @@ repeats until no coordinate changes by 0.01 mm or more.
 - Standard errors and ellipse axes are multiplied by σ₀, and the covariance matrix by σ₀². The
   standard errors and axes before scaling are also given.
 - Standardised residual = residual ÷ (standard error × √redundancy). It is not divided by σ₀.
-  A value above 3 is flagged. With 3 degrees of freedom, a residual that is divided by σ₀ can never
-  be more than √3, so it could never be flagged.
+  With 3 degrees of freedom, a residual that is divided by σ₀ can never be more than √3.
+
+There are two tests, from W. Schofield and M. Breach, *Engineering Surveying*, 6th edition (2007),
+sections 7.9.2 and 7.13:
+
+- **Variance factor**: a one-sided chi-squared test. Σ(residual ÷ standard error)² must not be more
+  than the chi-squared value for the degrees of freedom and the probability of error. The default
+  probability is 5%. With 3 degrees of freedom, the limit is then 2.60 for σ₀² and 1.61 for σ₀. A
+  low value passes. With 3 degrees of freedom, the site shows a note when σ₀ is below 0.6, because
+  the standard errors entered may be too large.
+- **Residuals**: a standardised residual outside ±4 is flagged. If several are flagged, examine only
+  the largest.
 
 ## Input file
 
@@ -143,6 +153,10 @@ format.
 - `misclosure_k` is optional. It is the factor K in seconds. The default is 10.
 - `min_ratio` is optional. It is the smallest accuracy ratio that the Bowditch tool accepts: 10000
   means 1 in 10 000, which is the default. The calculation does not use it.
+- `chi_squared_percent` is optional. It is the probability of error of the chi-squared test, in per
+  cent. The default is 5.
+- `residual_limit` is optional. It is the largest standardised residual that is accepted. The
+  default is 4.
 - An angle is from 0° 0′ 0″ to less than 360°. Degrees and minutes are whole numbers.
 
 ## Result
@@ -188,6 +202,8 @@ there is no unknown station. Otherwise `status` is `"ok"` and there are these me
 | `degrees_of_freedom` | Always 3 for this kind of traverse |
 | `weighted_sum_of_squares` | Σ(residual ÷ standard error)² |
 | `variance_factor`, `sigma0` | σ₀² and σ₀ |
+| `chi_squared_test` | `probability_percent`; `critical_value`, the limit of the weighted sum of squares; `variance_factor_limit`; `sigma0_limit`; `within_limit` |
+| `residual_limit` | A standardised residual larger than this is flagged |
 | `stations[]` | `id`, `e_m`, `n_m`; `scaled` and `unscaled`, each with `se_e_mm`, `se_n_mm`, `semi_major_mm`, `semi_minor_mm`; `ellipse_bearing_deg`, the bearing of the long axis from 0° to 180° |
 | `angles[]` | `at`, `back`, `forward`; `observed_deg`, `_dms`; `adjusted_deg`, `_dms`; `residual_sec`; `sigma_sec`; and the test members below |
 | `distances[]` | `from`, `to`; `observed_m`; `adjusted_m`; `residual_mm`; `sigma_mm`; and the test members below |
