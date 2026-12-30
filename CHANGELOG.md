@@ -4,9 +4,27 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.3.0 - 2026-12-30
 
-These changes are for version 0.2.0.
+### Added
+
+- An accessible version of every tool, at `accessible/`. It is made for phones and tablets, screen
+  readers, large text and use without a mouse:
+  - a list of tasks with their status, one task on each page, and a separate page for each station
+    and point;
+  - errors in a list at the top of the page and beside each field, with links between them;
+  - separate boxes for degrees, minutes and seconds, and a keyboard for numbers on a phone;
+  - the same results, plan, files, CSV export and printed report as the full version, from the same
+    saved data.
+- Phones, tablets and very narrow windows open the accessible version first. Other screens open the
+  full version first. Every page has a link to the other version, and the site remembers the choice.
+- Automatic checks of every page of the accessible version against WCAG 2.2 at level AA.
+
+### Removed
+
+- The simple version of the traverse adjustment. The accessible version replaces it.
+
+## 0.2.0 - 2026-12-30
 
 ### Added
 
