@@ -62,6 +62,10 @@ jobs:
         with:
           node-version: 24
 
+      # Only axe-core, which checks accessibility. The site itself uses no package.
+      - name: Install the test tools
+        run: npm ci --ignore-scripts
+
       - name: Scenarios of the tools
         run: npm test
 

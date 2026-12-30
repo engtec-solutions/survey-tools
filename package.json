@@ -2,9 +2,14 @@
   "name": "engtec-survey-tools",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.15" },
+  "engines": {
+    "node": ">=22.15"
+  },
   "scripts": {
     "test": "node --test tests/app.test.js",
     "test:browser": "node --test tests/browser.test.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1"
   }
 }
