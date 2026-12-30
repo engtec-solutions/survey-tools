@@ -11,7 +11,8 @@ observations, and the plan and the results appear as you type.
 Both tools:
 
 - adjust link traverses and closed loop traverses;
-- work like a spreadsheet: arrow keys, Enter, Tab, undo, and paste from Excel;
+- work like a spreadsheet: arrow keys, Enter, Tab, undo, and blocks of cells that are copied to and
+  pasted from Excel;
 - accept an angle as `89 57 41`, `89°57'41"`, `89-57-41` or decimal degrees;
 - draw a plan that you can move and zoom, with the misclosure enlarged;
 - open and save traverse files, export CSV and print a report;
@@ -33,7 +34,7 @@ cargo install wasm-bindgen-cli --version 0.2.129 --locked
 
 cargo test                                     # the calculation
 ./build.sh                                     # builds the site into dist/
-npm test                                       # entry, paste, files and results
+npm test                                       # entry, copy and paste, files, results
 npm run test:browser                           # the screens, in Chrome
 python3 -m http.server --directory dist 8080   # then open http://localhost:8080
 ```

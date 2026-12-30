@@ -29,7 +29,7 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
   | Folder | What it describes | Steps |
   | --- | --- | --- |
   | `features/calculation` | The calculation | `crates/core/tests/acceptance.rs` |
-  | `features/app` | Entry, paste, files and results | `tests/app.test.js` |
+  | `features/app` | Entry, copy and paste, files and results | `tests/app.test.js` |
   | `features/browser` | The screen and the keyboard | `tests/browser.test.js` |
 
 - All of the calculation is in `crates/core`. The site and the command line tool only show results.
