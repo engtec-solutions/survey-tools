@@ -1,15 +1,22 @@
 // The parts that every page has: the header, the menu, dialogs and short messages.
 
 import { h } from "./dom.js";
-import { SITE, TOOLS, VERSION } from "./tools.js";
+import { REPOSITORY, versionText } from "./problem.js";
+import { SITE, TOOLS } from "./tools.js";
 
 /** The address of a file of the site, from any page. */
 export const asset = (path) => new URL(`../${path}`, import.meta.url).href;
 
-export function header(current, explainTool) {
+/** The version, as a link to the list of changes. */
+const versionLink = () => h("a", { class: "version", href: `${REPOSITORY}/blob/main/CHANGELOG.md`, target: "_blank", rel: "noopener noreferrer", title: "Version. Opens the list of changes on GitHub." }, versionText());
+
+export function header(current, explainTool, report) {
+  const problem = h("button", { type: "button", class: "report-problem" }, "Report a problem");
+  problem.addEventListener("click", report);
   const items = [
     ...(explainTool ? [["Method", explainTool], ["Keyboard shortcuts", shortcuts]] : []),
     ["Simple version", asset("accessible/")],
+    ["Report a problem", report],
     ["About", about],
   ];
   return h("header", { class: "bar" },
@@ -17,7 +24,7 @@ export function header(current, explainTool) {
       h("img", { src: asset("img/engtec-logo-white.svg"), alt: "Engtec", width: 120, height: 24 }), h("span", {}, "Survey Tools")),
     h("nav", { "aria-label": "Tools" }, TOOLS.map((t) =>
       h("a", { href: asset(`${t.id}/`), "aria-current": t.id === current ? "page" : null }, t.title))),
-    menu("Menu", items, "align-end"));
+    problem, versionLink(), menu("Menu", items, "align-end"));
 }
 
 /** A button that opens a list. An item is a title with an address or an action. */
@@ -80,7 +87,7 @@ export function say(text) {
 function about() {
   dialog(SITE, [
     h("img", { src: asset("img/engtec-logo-navy.svg"), alt: "Engtec Solutions Ltd", width: 190, height: 38 }),
-    h("p", {}, `Made by Engtec Solutions Ltd. Version ${VERSION}.`),
+    h("p", {}, "Made by Engtec Solutions Ltd. Version: ", versionLink()),
     h("p", {}, "Your data stays on this device. There is no tracking and there are no cookies. The tools also work without a connection."),
     h("h3", {}, "Methods"),
     h("p", {}, "Bowditch: compared with the worked examples in Engineering Surveying, 6th edition (2007), Tables 6.1 and 6.2."),

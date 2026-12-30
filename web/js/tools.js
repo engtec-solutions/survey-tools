@@ -2,7 +2,6 @@
 // mount(container) function, and add a page for it. CONTRIBUTING.md has the steps.
 
 export const SITE = "Engtec Survey Tools";
-export const VERSION = "0.1.0";
 
 export const TOOLS = [
   {

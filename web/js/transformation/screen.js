@@ -7,6 +7,8 @@ import { mm } from "../format.js";
 import { focusCell, spreadsheet } from "../grid.js";
 import { history } from "../history.js";
 import { planPane } from "../plan.js";
+import { record } from "../problem.js";
+import { reportData } from "../problem-dialog.js";
 import { dataTable, resultsPane } from "../results-pane.js";
 import { asset, menu, say } from "../shell.js";
 import { splitter } from "../splitter.js";
@@ -517,11 +519,21 @@ export async function mountTransformation(container, tool) {
     printed.replaceChildren(...(view ? report({ state: states.value, outcome, view, plan, converted, logo: asset("img/engtec-logo-navy.svg") }) : []));
   });
 
+  reportData(() => {
+    const state = states.value;
+    const { file: data, problems } = toFile(state);
+    const { list } = state;
+    // The form of the list, but not its rows.
+    const facts = list ? [["Points to convert", `${count(list)}, columns ${list.id + 1}, ${list.e + 1}, ${list.n + 1} of ${columnCount(list)}, first in row ${list.first + 1}, separator ${JSON.stringify(list.delimiter)}, ${state.output === "add" ? "new columns" : "in place"}, ${state.decimals} decimals`]] : [];
+    return { file: data, facts, unread: problems.filter((p) => !p.missing).map((p) => [p.path, get(state, p.path)]) };
+  });
+
   // ---------------------------------------------------------------- Start
 
   try {
     await ready();
-  } catch {
+  } catch (error) {
+    record(error);
     container.replaceChildren(h("div", { class: "invite broken" },
       h("h2", {}, "The calculator did not load"), h("p", {}, "Check your connection. Then load this page again.")));
     return;

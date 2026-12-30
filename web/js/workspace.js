@@ -11,6 +11,8 @@ import { history } from "./history.js";
 import { clearBlock, copyBlock, pasteBlock } from "./paste.js";
 import { planPane } from "./plan.js";
 import { fromEntry, fromResult } from "./plan-model.js";
+import { record } from "./problem.js";
+import { reportData } from "./problem-dialog.js";
 import { report } from "./report.js";
 import { resultsPane } from "./results-pane.js";
 import { asset, dialog, menu, say } from "./shell.js";
@@ -370,11 +372,17 @@ export async function mountTraverse(container, tool) {
       ? report({ tool, done: outcome, view, plan, logo: asset("img/engtec-logo-navy.svg") }) : []));
   });
 
+  reportData(() => {
+    const { file: data, problems } = toFile(states.value);
+    return { file: data, unread: problems.filter((p) => !p.missing).map((p) => [p.path, get(states.value, p.path)]) };
+  });
+
   // ---------------------------------------------------------------- Start
 
   try {
     await ready();
-  } catch {
+  } catch (error) {
+    record(error);
     container.replaceChildren(h("div", { class: "invite broken" },
       h("h2", {}, "The calculator did not load"), h("p", {}, "Check your connection. Then load this page again.")));
     return;

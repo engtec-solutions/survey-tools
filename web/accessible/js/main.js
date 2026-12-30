@@ -3,11 +3,13 @@
 import init, { adjust_traverse as adjustTraverse } from "../../pkg/traverse_wasm.js";
 import * as csv from "../../js/csv.js";
 import { download, fileName } from "../../js/dom.js";
+import { versionText } from "../../js/problem.js";
 import * as form from "./form.js";
 import { show } from "./results.js";
 
 const $ = (id) => document.getElementById(id);
 const results = $("results");
+$("version").textContent = versionText();
 const calculate = (traverse) => JSON.parse(adjustTraverse(traverse));
 
 function say(text) {
