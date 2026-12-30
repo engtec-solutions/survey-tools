@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Compares traverse-cli with a separate calculation in Python.
+"""Compares traverse-cli and grid-cli with a separate calculation in Python.
 
 This script shares no code with the calculator. It writes the traverse as a general problem, gives
 it to scipy.optimize.least_squares with numerical derivatives, and compares the answers. The
-Bowditch part uses decimal degrees and complex numbers.
+Bowditch part uses decimal degrees and complex numbers. The grid transformations are solved with
+numpy as linear equations, or by a search for the rotation when the scale is fixed.
 
 Needs numpy and scipy. Usage: python3 tools/crosscheck.py [NUMBER_OF_RANDOM_TRAVERSES]
 """
@@ -16,15 +17,16 @@ import subprocess
 import sys
 
 import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, minimize_scalar
 from scipy.stats import chi2
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CLI = ROOT / "target" / "debug" / "traverse-cli"
+GRID_CLI = CLI.with_name("grid-cli")
 
 
-def run_cli(traverse):
-    done = subprocess.run([CLI, "-"], input=json.dumps(traverse), capture_output=True, text=True)
+def run_cli(traverse, program=CLI):
+    done = subprocess.run([program, "-"], input=json.dumps(traverse), capture_output=True, text=True)
     result = json.loads(done.stdout)
     assert result["ok"], result
     return result
@@ -211,6 +213,94 @@ def random_traverse(rng, number):
     }
 
 
+def compare_grid(t):
+    out = run_cli(t, GRID_CLI)
+    used = [c for c in t["common_points"] if c.get("use", True)]
+    a = np.array([[c["a"]["e"], c["a"]["n"]] for c in used])
+    b = np.array([[c["b"]["e"], c["b"]["n"]] for c in used])
+    mean_a, mean_b = a.mean(axis=0), b.mean(axis=0)
+    x, y = a - mean_a, b - mean_b
+    mode = t["scale"]["mode"]
+    if mode == "computed":
+        # Linear in a, b and the shifts: E' = a E - b N + c and N' = b E + a N + d.
+        rows = [r for e, n in x for r in ([e, -n, 1, 0], [n, e, 0, 1])]
+        (p, q, c, d), *_ = np.linalg.lstsq(np.array(rows), y.ravel(), rcond=None)
+        factor = p + 1j * q
+        assert math.hypot(c, d) < 1e-6
+    else:
+        scale = t["scale"].get("value", 1.0)
+        zx, zy = x @ [1, 1j], y @ [1, 1j]
+
+        def misfit(angle):
+            return float(np.sum(np.abs(scale * np.exp(1j * angle) * zx - zy) ** 2))
+
+        start = min(np.linspace(-math.pi, math.pi, 721), key=misfit)
+        best = minimize_scalar(misfit, bounds=(start - 0.01, start + 0.01), method="bounded",
+                               options={"xatol": 1e-13}).x
+        # One Newton step, because a search cannot find the lowest point better than about 1e-8.
+        turned = scale * np.exp(1j * best) * zx
+        best += np.sum((np.conj(turned) * zy).imag) / np.sum((np.conj(turned) * zy).real)
+        factor = scale * np.exp(1j * best)
+    centre_a, centre_b = mean_a @ [1, 1j], mean_b @ [1, 1j]
+
+    worst = {}
+
+    def check(name, got, want, tolerance):
+        gap = abs(got - want)
+        worst[name] = max(worst.get(name, 0.0), gap)
+        assert gap <= tolerance, f"{t['name']}: {name}: cli {got}, python {want}"
+
+    check("scale (ppm)", out["a_to_b"]["scale_ppm"], (abs(factor) - 1) * 1e6, 1e-6)
+    turn = half(out["a_to_b"]["rotation_deg"] - math.degrees(np.angle(factor)))
+    check("rotation (sec)", turn * 3600, 0, 1e-5)
+    squares = []
+    for got, c in zip(out["common_points"], t["common_points"]):
+        z = centre_b + factor * (complex(c["a"]["e"], c["a"]["n"]) - centre_a)
+        z = (z - complex(c["b"]["e"], c["b"]["n"])) * 1000
+        check("grid residuals (mm)", got["residual_e_mm"], z.real, 1e-5)
+        check("grid residuals (mm)", got["residual_n_mm"], z.imag, 1e-5)
+        if c.get("use", True):
+            squares.append(abs(z) ** 2)
+    check("RMS (mm)", out["rms_mm"], math.sqrt(sum(squares) / len(squares)), 1e-5)
+    for got, p in zip(out["points"], t["points"]):
+        z = complex(p["e"], p["n"])
+        if t["direction"] == "a_to_b":
+            z = centre_b + factor * (z - centre_a)
+        else:
+            z = centre_a + (z - centre_b) / factor
+        check("converted points (mm)", got["e"] * 1000, z.real * 1000, 1e-5)
+        check("converted points (mm)", got["n"] * 1000, z.imag * 1000, 1e-5)
+    return worst
+
+
+def random_grid(rng, number):
+    """Common points of a site on a national grid, with a few millimetres of error."""
+    origin = complex(rng.uniform(1e5, 6e5), rng.uniform(1e4, 1e6))
+    factor = (1 + rng.uniform(-4e-4, 4e-4)) * np.exp(1j * rng.uniform(-math.pi, math.pi))
+    site = complex(rng.uniform(0, 5000), rng.uniform(0, 5000))
+
+    def place():
+        return complex(rng.uniform(-400, 400), rng.uniform(-400, 400))
+
+    def position(z):
+        return {"e": round(z.real, 3), "n": round(z.imag, 3)}
+
+    points = []
+    for i in range(rng.randint(2, 12)):
+        z = place()
+        error = complex(rng.gauss(0, 0.003), rng.gauss(0, 0.003))
+        points.append({"id": f"C{i}", "a": position(origin + z), "b": position(site + factor * z + error),
+                       "use": i < 2 or rng.random() > 0.2})
+    mode = rng.choice(["computed", "one", "entered"])
+    direction = rng.choice(["a_to_b", "b_to_a"])
+    base = origin if direction == "a_to_b" else site
+    return {
+        "name": f"random {number}", "common_points": points, "direction": direction,
+        "scale": {"mode": mode, **({"value": round(abs(factor), 7)} if mode == "entered" else {})},
+        "points": [{"id": str(i), **position(base + place())} for i in range(5)],
+    }
+
+
 def main():
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     rng = random.Random(1)
@@ -221,7 +311,11 @@ def main():
     for t in traverses:
         for name, gap in compare(t).items():
             worst[name] = max(worst.get(name, 0.0), gap)
-    print(f"{len(files)} examples and {count} random traverses agree. Largest differences:")
+    for i in range(count):
+        for name, gap in compare_grid(random_grid(rng, i)).items():
+            worst[name] = max(worst.get(name, 0.0), gap)
+    print(f"{len(files)} examples, {count} random traverses and {count} random grid transformations agree. "
+          "Largest differences:")
     for name, gap in worst.items():
         print(f"  {name:32} {gap:.1e}")
 

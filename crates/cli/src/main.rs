@@ -4,7 +4,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::io::Read;
+mod files;
+
 use std::process::ExitCode;
 
 const USAGE: &str = "\
@@ -34,7 +35,7 @@ fn main() -> ExitCode {
     let Some(file) = file else {
         return wrong_use("Give the name of a file.");
     };
-    let text = match read(&file) {
+    let text = match files::read(&file) {
         Ok(text) => text,
         Err(e) => {
             eprintln!("Cannot read {file}: {e}");
@@ -44,16 +45,6 @@ fn main() -> ExitCode {
     let (ok, json) = traverse_core::compute_json(&text, k);
     println!("{json}");
     ExitCode::from(u8::from(!ok))
-}
-
-fn read(file: &str) -> std::io::Result<String> {
-    if file == "-" {
-        let mut text = String::new();
-        std::io::stdin().read_to_string(&mut text)?;
-        Ok(text)
-    } else {
-        std::fs::read_to_string(file)
-    }
 }
 
 fn wrong_use(problem: &str) -> ExitCode {

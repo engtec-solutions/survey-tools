@@ -5,6 +5,15 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license-file.workspace = true
+default-run = "traverse-cli"
 
 [dependencies]
 traverse-core = { path = "../core" }
+
+[[bin]]
+name = "traverse-cli"
+path = "src/main.rs"
+
+[[bin]]
+name = "grid-cli"
+path = "src/grid.rs"
