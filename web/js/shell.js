@@ -85,6 +85,7 @@ function about() {
     h("h3", {}, "Methods"),
     h("p", {}, "Bowditch: compared with the worked examples in Engineering Surveying, 6th edition (2007), Tables 6.1 and 6.2."),
     h("p", {}, "Least squares: variation of coordinates, compared with a separate calculation in SciPy for 200 random traverses."),
+    h("p", {}, "Grid transformation: formulas from the same book, section 12.5 and equation 13.6, compared with a separate calculation in NumPy for 200 random transformations."),
     h("p", {}, h("a", { href: asset("third-party-notices.txt") }, "Third-party notices")),
   ]);
 }
@@ -95,8 +96,8 @@ const KEYS = [
   ["Shift+arrow keys", "Select a block of cells"], ["Ctrl+Shift+arrow keys", "Select to the edge of the table"],
   ["Ctrl+A", "Select the whole table"], ["Click a row number or a title", "Select the row or the column"],
   ["Ctrl+C, Ctrl+X", "Copy, cut the block"], ["Delete", "Clear the block"],
-  ["Ctrl+Enter", "Add a station below"], ["Ctrl+Delete", "Remove the station"],
-  ["Ctrl+V", "Paste a value, or a block from a spreadsheet"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["Ctrl+S", "Save the traverse file"],
+  ["Ctrl+Enter", "Add a row below"], ["Ctrl+Delete", "Remove the row"],
+  ["Ctrl+V", "Paste a value, or a block from a spreadsheet"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["Ctrl+S", "Save as a file"],
   ["Plan: +, −, F", "Zoom in, zoom out, fit"], ["Plan: arrow keys", "Move the plan"],
 ];
 function shortcuts() {

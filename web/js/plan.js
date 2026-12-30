@@ -116,7 +116,7 @@ export function labels(list, order) {
 }
 
 /** The direction in the middle of the widest space between these directions. */
-function widestGap(directions) {
+export function widestGap(directions) {
   if (directions.length === 0) return [0, -1];
   const angles = directions.map(([x, y]) => Math.atan2(y, x)).sort((a, b) => a - b);
   const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + 2 * Math.PI) - a);

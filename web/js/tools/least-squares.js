@@ -68,6 +68,7 @@ function results({ file, rows, result }) {
 
   return {
     pass: test.within_limit && flagged.length === 0,
+    firstWords: ["The observation most likely to be wrong is ", ". Measure it again, or check it against the field book."],
     checkFirst: first ? { name: first.name, path: first.path } : null,
     checks: [
       { name: "Variance factor", value: decimals(ls.variance_factor, 2), limit: `≤ ${decimals(test.variance_factor_limit, 2)}`, pass: test.within_limit,

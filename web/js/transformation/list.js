@@ -146,6 +146,9 @@ export function addPoint(list, { id, e, n }) {
   return { ...base, rows: [...base.rows, row] };
 }
 
+/** Takes one point out. Without points there is no list. */
+export const removePoint = (list, i) => (count(list) > 1 ? { ...list, rows: list.rows.toSpliced(list.first + i, 1) } : null);
+
 /**
  * True when the points are where the common points are in the other grid, so the direction is
  * probably wrong. `here` and `there` are the lists of common positions in the two grids.

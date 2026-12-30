@@ -39,3 +39,11 @@ export function keep(state) {
     return true;
   }) ?? false;
 }
+
+/** Tells when the transformation changes in another window. */
+export function onOtherWindow(changed) {
+  addEventListener("storage", (event) => {
+    const state = event.key === KEY && event.newValue ? load() : null;
+    if (state) changed(state);
+  });
+}

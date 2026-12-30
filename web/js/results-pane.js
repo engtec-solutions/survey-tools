@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { spreadsheet } from "./grid.js";
 
 /** A table of results. Tables are data, so that the screen and the printed report share them. */
-export function dataTable({ title, columns, rows, foot, copy }, select) {
+export function dataTable({ title, columns, rows, foot, copy, remove }, select) {
   // The cells can be selected and copied on the screen. Tab goes to the first one.
   const spot = (r, c) => (select ? { "data-r": r, "data-c": c, tabindex: r + c === 0 ? "0" : "-1" } : {});
   const cells = (list, r) => list.map((text, i) =>
@@ -19,7 +19,7 @@ export function dataTable({ title, columns, rows, foot, copy }, select) {
       return row;
     })),
     foot ? h("tfoot", {}, h("tr", {}, cells(foot, rows.length))) : null);
-  if (select) spreadsheet(table, { copy });
+  if (select) spreadsheet(table, { copy, remove });
   return table;
 }
 
@@ -38,6 +38,10 @@ export function checksTable(checks) {
 
 export const factsList = (facts) =>
   h("dl", { class: "facts" }, facts.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
+
+/** Formulas with their numbers, and an example. */
+export const formulaBox = ({ title, lines, example }) => h("div", { class: "formula" },
+  h("h3", {}, title), h("p", { class: "lines" }, lines.map((l) => h("span", {}, l))), example.map((l) => h("p", {}, l)));
 
 export function resultsPane({ tool, select, examples }) {
   // The tabs are there before the first result.
@@ -91,12 +95,13 @@ export function resultsPane({ tool, select, examples }) {
     }
     let first = null;
     if (view.checkFirst) {
-      first = h("p", { class: "check-first" }, "The observation most likely to be wrong is ",
-        h("button", { type: "button", class: "link" }, view.checkFirst.name.replace(/^./, (c) => c.toLowerCase())),
-        ". Measure it again, or check it against the field book.");
+      const [before, after] = view.firstWords;
+      first = h("p", { class: "check-first" }, before,
+        h("button", { type: "button", class: "link" }, view.checkFirst.name),
+        after);
       first.querySelector("button").addEventListener("click", () => select(view.checkFirst.path, true));
     }
-    return [h("div", { class: "summary" }, first, h("div", {}, checksTable(view.checks)), factsList(view.facts)), ...(view.more?.() ?? [])];
+    return [h("div", { class: "summary" }, first, (view.notes ?? []).map((n) => h("p", { class: "note-line" }, n)), h("div", {}, checksTable(view.checks), view.formula ? formulaBox(view.formula) : null), factsList(view.facts))];
   }
   function todo(problems) {
     const wrong = problems.filter((p) => !p.missing);
@@ -117,6 +122,7 @@ export function resultsPane({ tool, select, examples }) {
   }
 
   return {
+    open,
     element: h("section", { class: "results", "aria-label": "Results" }, h("div", { class: "results-head" }, list, verdict), body),
     show(next) {
       shown = next;

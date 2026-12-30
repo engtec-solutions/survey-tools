@@ -17,4 +17,10 @@ export const TOOLS = [
     summary: "Weight each observation by its standard error. Get error ellipses and find the observation that does not fit.",
     load: () => import("./tools/least-squares.js"),
   },
+  {
+    id: "grid-transformation",
+    title: "Grid transformation",
+    summary: "Convert coordinates between the national grid and a site grid, from points that you know in both. Convert a whole CSV file at once.",
+    load: () => import("./tools/grid-transformation.js"),
+  },
 ];

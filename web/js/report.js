@@ -6,19 +6,23 @@ import { stillPlan } from "./plan.js";
 import { legend } from "./plan-model.js";
 import { checksTable, dataTable, factsList } from "./results-pane.js";
 
+/** The title, the name of the job and the date. */
+export function reportHead(title, name, kind, logo) {
+  const date = new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
+  return h("header", {},
+    h("div", {}, h("h1", {}, title), h("p", {}, h("strong", {}, name), kind)),
+    h("div", {}, h("img", { src: logo, alt: "Engtec Solutions Ltd", width: 150, height: 30 }), h("p", {}, date)));
+}
+
 export function report({ tool, done, view, plan, logo }) {
   const { file, result } = done;
-  const date = new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
   const drawing = stillPlan(plan, 1000, 520);
   const text = legend(plan, drawing.enlarge);
   const points = [["Start", file.start], ["Start reference", file.start_ref]];
   if (result.kind === "link") points.push(["End", file.end], ["End reference", file.end_ref]);
   const setting = (s) => `${s.label} ${s.before} ${s.value(file)}${s.unit ?? ""} ${s.after}`.replace(/\s+/g, " ").replace(" ″", "″").trim();
   return [
-    h("header", {},
-      h("div", {}, h("h1", {}, tool.report),
-        h("p", {}, h("strong", {}, file.name || "Traverse"), result.kind === "loop" ? ", closed loop" : ", link traverse")),
-      h("div", {}, h("img", { src: logo, alt: "Engtec Solutions Ltd", width: 150, height: 30 }), h("p", {}, date))),
+    reportHead(tool.report, file.name || "Traverse", result.kind === "loop" ? ", closed loop" : ", link traverse", logo),
     checksTable(view.checks),
     factsList(view.facts),
     h("figure", {}, drawing.element,
