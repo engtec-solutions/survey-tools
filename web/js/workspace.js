@@ -381,16 +381,18 @@ export async function mountTraverse(container, tool) {
   }
 }
 
+export const CONVENTIONS = ["Conventions", [
+  "Angles are clockwise from the back station to the forward station. The first is from the start reference. The last is to the end reference.",
+  "Bearings are whole circle bearings, clockwise from grid north. Distances are horizontal.",
+  "Misclosure = computed − known. Corrections are added. Residual = adjusted − observed.",
+  "Nothing is rounded during the calculation.",
+]];
+
 /** The method and conventions of a tool, for its menu. */
 export function explain(tool) {
   const part = ([title, lines]) => [h("h3", {}, title), h("ul", {}, lines.map((l) => h("li", {}, l)))];
   dialog(tool.report, [
-    ...part(["Conventions", [
-      "Angles are clockwise from the back station to the forward station. The first is from the start reference. The last is to the end reference.",
-      "Bearings are whole circle bearings, clockwise from grid north. Distances are horizontal.",
-      "Misclosure = computed − known. Corrections are added. Residual = adjusted − observed.",
-      "Nothing is rounded during the calculation.",
-    ]]),
+    ...part(CONVENTIONS),
     ...tool.explain.flatMap(part),
   ]);
 }

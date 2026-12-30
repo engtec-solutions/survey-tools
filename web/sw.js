@@ -2,7 +2,7 @@
 // The network is tried first, so a new version is used as soon as it is available.
 
 // Change the name when files are removed or moved. The copies under other names are deleted.
-const CACHE = "engtec-survey-tools-1";
+const CACHE = "engtec-survey-tools-2";
 const FILES = [/* build.sh writes the list of files here */];
 
 self.addEventListener("install", (event) => {

@@ -6,6 +6,9 @@ import { reportProblem } from "./problem-dialog.js";
 import { asset, header } from "./shell.js";
 import { TOOLS } from "./tools.js";
 
+// choose.js is about to open the accessible version.
+if (document.documentElement.hidden) await new Promise(() => {});
+
 watch(window);
 const id = document.body.dataset.tool;
 const entry = TOOLS.find((t) => t.id === id);

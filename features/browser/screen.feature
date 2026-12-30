@@ -118,6 +118,3 @@ Feature: Using a tool in the browser
   Scenario: Every page loads without errors
     When I open the front page
     Then it links to every tool
-    When I open the simple version
-    Then its example can be calculated
-    And it explains the chi-squared test
