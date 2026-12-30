@@ -300,14 +300,27 @@ To run the comparison, install `numpy` and `scipy`. Then:
 cargo build && python3 tools/crosscheck.py
 ```
 
+## Reporting a problem
+
+"Report a problem" at the top of each page opens a dialog. It shows the whole report: the
+description, the tool, the version, the browser, the size of the window, the last errors of the
+program and the data that is entered. The data can be left out. The button then opens the GitHub form
+in `.github/ISSUE_TEMPLATE/problem.yml` with its boxes filled in. Nothing is sent until the user
+submits that form. A report that is too long for a link is copied, and the user pastes it. Without a
+connection, the report can be copied or downloaded.
+
 ## Publishing
 
 `.github/workflows/pages.yml` runs all of the checks on each push to `main`. It then deploys the
 site to GitHub Pages. In the repository settings, under Pages, set the source to "GitHub Actions".
 
-The web address is not decided. To use a subdomain, enter it in the same settings page and add a
-DNS `CNAME` record that points to the GitHub Pages address of the account. A `CNAME` file in the
-repository is not needed. All of the links in the site are relative, so it works at any address.
+The site is at <https://engtec-solutions.github.io/survey-tools/>. To use a subdomain, enter it in the
+same settings page and add a DNS `CNAME` record that points to `engtec-solutions.github.io`. A `CNAME`
+file in the repository is not needed. All of the links in the site are relative, so it works at any
+address. The browser tests run it below `/survey-tools/`.
+
+`build.sh` writes the version from `Cargo.toml` and the commit into the site. They are at the top of
+every page. If `web/` is served without a build, the version is "dev".
 
 ## Contributing and security
 

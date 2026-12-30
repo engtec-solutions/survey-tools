@@ -18,6 +18,9 @@ npm run test:browser    # needs Chrome or Chromium
 
 If Chrome is not found, set `CHROME` to the program. Without it, the browser scenarios are skipped.
 
+The boxes of `.github/ISSUE_TEMPLATE/problem.yml` are filled in by their `id`. If you change one,
+change `web/js/problem.js` too.
+
 If you change the calculation, also run `tools/crosscheck.py`. If you change a dependency, run
 `tools/notices.py`. It stops if a licence is not permissive.
 
@@ -36,7 +39,7 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
 - All of the calculation is in `crates/core`. The site and the command line tool only show results.
 - Do not round during a calculation.
 - Text on the screen is plain English with UK spelling: short sentences, one meaning, no idioms.
-- The site makes no request to any other site. It has no tracking and no cookies.
+- The site makes no request to any other site. "Report a problem" is a link that the user follows. It has no tracking and no cookies.
 - A tool fills the screen. On a desktop screen the page does not scroll: only a pane can.
 - Results and drawings change as the user types. There is no "calculate" button.
 - Everything can be done from the keyboard, focus is visible and every control has a label.
@@ -53,7 +56,8 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
 3. Copy `web/bowditch/index.html` to `web/<id>/index.html`. Change the title, the description and
    `data-tool`.
 4. Add a drawing for the front page in `web/js/home.js`.
-5. Add the scenarios.
+5. Give `reportData` a function that describes the state, for "Report a problem".
+6. Add the scenarios.
 
 The header, the front page and the offline copy then have the new tool.
 
@@ -66,3 +70,8 @@ Use [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`
 - Use the body to say why, if the reason is not obvious.
 - Keep commits small. The tests must pass at each commit.
 - Add changes that a user can see to `CHANGELOG.md`.
+
+## Version
+
+The version is only in `Cargo.toml`, under `[workspace.package]`. Change it there and in
+`CHANGELOG.md`, and run `cargo build` to update `Cargo.lock`.
