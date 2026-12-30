@@ -15,7 +15,7 @@ body:
     id: file
     attributes:
       label: Traverse file
-      description: Select "Save as file" in the calculator. Then paste the contents of the file here.
+      description: Select "Save" in the tool. Then paste the contents of the file here.
       render: json
   - type: input
     id: browser

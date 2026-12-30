@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping to improve the calculator. Learners use it to check their own work, so
+Thank you for helping to improve Engtec Survey Tools. Surveyors use the results in their work, so
 correct results matter more than new features.
 
 ## Build and test
@@ -12,7 +12,11 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ./build.sh
+npm test                # needs Node.js 22.15 or later, and no packages
+npm run test:browser    # needs Chrome or Chromium
 ```
+
+If Chrome is not found, set `CHROME` to the program. Without it, the browser scenarios are skipped.
 
 If you change the calculation, also run `tools/crosscheck.py`. If you change a dependency, run
 `tools/notices.py`. It stops if a licence is not permissive.
@@ -20,14 +24,36 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
 ## Rules
 
 - **Every change in behaviour comes with a Gherkin scenario** in `features/`. Write the scenario
-  first. Then make it pass. The steps are in `crates/core/tests/acceptance.rs`.
-- All of the calculation is in `crates/core`. The page and the command line tool only show results.
+  first. Then make it pass.
+
+  | Folder | What it describes | Steps |
+  | --- | --- | --- |
+  | `features/calculation` | The calculation | `crates/core/tests/acceptance.rs` |
+  | `features/app` | Entry, paste, files and results | `tests/app.test.js` |
+  | `features/browser` | The screen and the keyboard | `tests/browser.test.js` |
+
+- All of the calculation is in `crates/core`. The site and the command line tool only show results.
 - Do not round during a calculation.
-- Text for learners is plain English with UK spelling: short sentences, one meaning, no idioms.
-- The page makes no request to any other site. It has no tracking and no cookies.
-- The page must work with a keyboard, with a screen reader and at phone width.
+- Text on the screen is plain English with UK spelling: short sentences, one meaning, no idioms.
+- The site makes no request to any other site. It has no tracking and no cookies.
+- A tool fills the screen. On a desktop screen the page does not scroll: only a pane can.
+- Results and drawings change as the user types. There is no "calculate" button.
+- Everything can be done from the keyboard, focus is visible and every control has a label.
 - The versions of the `wasm-bindgen` crate and tool must be the same. Change the version in
   `crates/wasm/Cargo.toml` and in the README.
+
+## Adding a tool
+
+1. Add the tool to the list in `web/js/tools.js`.
+2. Write `web/js/tools/<id>.js`. It exports `mount(container)`, which builds the screen, and can
+   export `explain()`, which shows the method. A traverse tool gives `mountTraverse` its settings
+   and a `results` function. Any other tool builds its own screen in `mount`.
+3. Copy `web/bowditch/index.html` to `web/<id>/index.html`. Change the title, the description and
+   `data-tool`.
+4. Add a drawing for the front page in `web/js/home.js`, if the tool has one.
+5. Add the scenarios.
+
+The header, the front page and the offline copy then have the new tool.
 
 ## Commits
 

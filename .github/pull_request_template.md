@@ -5,7 +5,8 @@
 ## Checks
 
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass
+- [ ] `./build.sh`, `npm test` and `npm run test:browser` pass
 - [ ] A change in behaviour has a Gherkin scenario in `features/`
 - [ ] A change in the calculation was compared with `tools/crosscheck.py`
-- [ ] A change in the page was tested with a keyboard and at phone width
+- [ ] A change in the page was looked at in a browser at 1920×1080 and 1366×768, and used with a keyboard
 - [ ] `CHANGELOG.md` is up to date

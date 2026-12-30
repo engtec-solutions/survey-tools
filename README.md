@@ -1,38 +1,46 @@
-# Traverse adjustment calculator
+# Engtec Survey Tools
 
-A web calculator from Engtec Solutions Ltd for people who are learning engineering surveying.
-It adjusts a survey traverse by the Bowditch method and by least squares, side by side. It shows
-every step, so that you can compare it with your own calculation.
+Surveying tools from Engtec Solutions Ltd that run in the browser. Enter or paste the field
+observations, and the plan and the results appear as you type.
 
-The calculator:
+| Tool | What it does |
+| --- | --- |
+| **Bowditch traverse** | Angular misclosure and accuracy ratio against your limits, corrections, bearings and adjusted coordinates |
+| **Least squares traverse** | Adjusted coordinates with standard errors and error ellipses, residuals, variance factor, and the observation that is most likely to be wrong |
 
-- works for link traverses and closed loop traverses;
-- shows the angular misclosure, the linear misclosure and the accuracy ratio;
-- shows the least squares residuals, variance factor, standard errors and error ellipses;
-- flags an observation that may be a mistake;
-- draws a plan, exports the results as CSV and prints a report;
-- runs in the browser. Your data stays on your device. There is no tracking and there are no cookies.
+Both tools:
 
-This calculator is for learning. Before you use a result for construction work, check it with an
-independent method.
+- adjust link traverses and closed loop traverses;
+- work like a spreadsheet: arrow keys, Enter, Tab, undo, and paste from Excel;
+- accept an angle as `89 57 41`, `89°57'41"`, `89-57-41` or decimal degrees;
+- draw a plan that you can move and zoom, with the misclosure enlarged;
+- open and save traverse files, export CSV and print a report;
+- share one traverse, so you can open it in the other tool;
+- work without a connection after the first visit.
+
+Your data stays on your device. There is no tracking and there are no cookies.
+
+There is also a simple version of the traverse adjustment at `accessible/`, as one ordinary page.
 
 ## Build, test and run
 
 You need [Rust](https://rustup.rs) and the `wasm-bindgen` tool. `rust-toolchain.toml` selects the
-Rust version and the WebAssembly target.
+Rust version and the WebAssembly target. The tests of the site need
+[Node.js](https://nodejs.org) 22.15 or later and Chrome or Chromium. There are no packages to install.
 
 ```bash
 cargo install wasm-bindgen-cli --version 0.2.129 --locked
 
-cargo test                                     # unit tests and Gherkin scenarios
+cargo test                                     # the calculation
 ./build.sh                                     # builds the site into dist/
+npm test                                       # entry, paste, files and results
+npm run test:browser                           # the screens, in Chrome
 python3 -m http.server --directory dist 8080   # then open http://localhost:8080
 ```
 
-The page needs a web server. It does not work if you open `index.html` as a file. After the first
-visit it also works without a connection.
+The site needs a web server. It does not work if you open `index.html` as a file.
 
-The command line tool prints the full result as JSON:
+The command line tool prints the full result of both methods as JSON:
 
 ```bash
 cargo run -p traverse-cli -- examples/link-traverse.json
@@ -46,11 +54,15 @@ read.
 | --- | --- |
 | `crates/core` | All of the calculation and its tests |
 | `crates/cli` | The command line tool `traverse-cli` |
-| `crates/wasm` | The WebAssembly wrapper for the page |
-| `web` | The page: HTML, CSS and JavaScript modules, with no framework |
-| `features` | The user stories as Gherkin scenarios. `cargo test` runs them |
+| `crates/wasm` | The WebAssembly wrapper for the site |
+| `web` | The site: HTML, CSS and JavaScript modules, with no framework |
+| `web/js/tools` | One module for each tool. `web/js/tools.js` is the list of tools |
+| `features` | The user stories as Gherkin scenarios. The tests run them |
+| `tests` | The steps for the scenarios of the site |
 | `examples` | Two example traverses |
 | `tools` | A comparison with a separate calculation, and the licence notices |
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to add a tool.
 
 ## Method
 
@@ -100,7 +112,7 @@ repeats until no coordinate changes by 0.01 mm or more.
 
 ## Input file
 
-"Save as file" writes this format and "Open file" reads it. The command line tool reads the same
+"Save" writes this format and "Open" reads it. The command line tool reads the same
 format.
 
 ```json
@@ -129,6 +141,8 @@ format.
   first and last names in `station_ids` are the same. A loop needs at least 3 legs.
 - `sigma` is optional. The values above are the defaults.
 - `misclosure_k` is optional. It is the factor K in seconds. The default is 10.
+- `min_ratio` is optional. It is the smallest accuracy ratio that the Bowditch tool accepts: 10000
+  means 1 in 10 000, which is the default. The calculation does not use it.
 - An angle is from 0° 0′ 0″ to less than 360°. Degrees and minutes are whole numbers.
 
 ## Result
@@ -217,7 +231,7 @@ site to GitHub Pages. In the repository settings, under Pages, set the source to
 
 The web address is not decided. To use a subdomain, enter it in the same settings page and add a
 DNS `CNAME` record that points to the GitHub Pages address of the account. A `CNAME` file in the
-repository is not needed. All of the links in the page are relative, so it works at any address.
+repository is not needed. All of the links in the site are relative, so it works at any address.
 
 ## Contributing and security
 

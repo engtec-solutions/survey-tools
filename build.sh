@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the web page into dist/.
+# Builds the site into dist/.
 set -euo pipefail
 cd "$(dirname "$0")"
 
