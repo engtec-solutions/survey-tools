@@ -94,7 +94,7 @@ const steps = [
     }
   }],
   [/^no heading or value is cut off$/, async (w) => {
-    assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll(".sheet th, .sheet input[type=text], .common .turn, .setting input, .tabs button, .plan-size")]
+    assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll(".sheet th, .sheet input[type=text], .common .turn, .setting input, .tabs button, .plan-size, .bar nav, .version")]
       .filter((i) => i.offsetWidth && i.scrollWidth > i.clientWidth + 1).map((i) => i.value || i.textContent)`), []);
   }],
   // The grid transformation

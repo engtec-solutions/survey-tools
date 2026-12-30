@@ -354,6 +354,10 @@ dialog::backdrop { background: #0a235773; }
 /* ---- Smaller screens */
 @media (max-width: 87rem) {
   :root { --entry-size: 38%; }
+  .brand { margin-right: 10px; }
+  .bar nav a { padding-inline: 9px; }
+  .report-problem { margin-left: 0; padding-inline: 7px; }
+  .version { margin: 0 9px 0 0; }
   .entry.wide { width: var(--grid-entry-size, 46%); }
   .observations .turn { width: 17%; }
   .data th, .data td { padding-inline: 8px; }
