@@ -1,11 +1,21 @@
 // Keeps a copy of the site, so that it opens without a connection after the first visit.
 // The network is tried first, so a new version is used as soon as it is available.
 
-const CACHE = "traverse-calculator";
+// Change the name when files are removed or moved. The copies under other names are deleted.
+const CACHE = "engtec-survey-tools-1";
 const FILES = [/* build.sh writes the list of files here */];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", (event) => {
@@ -14,10 +24,11 @@ self.addEventListener("fetch", (event) => {
     const cache = await caches.open(CACHE);
     try {
       const response = await fetch(event.request);
-      if (response.ok) await cache.put(event.request, response.clone());
+      if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
       return response;
     } catch {
-      return (await cache.match(event.request, { ignoreSearch: true })) ?? Response.error();
+      const [address] = event.request.url.split(/[?#]/);
+      return (await cache.match(address.endsWith("/") ? `${address}index.html` : address, { ignoreSearch: true })) ?? Response.error();
     }
   })());
 });
