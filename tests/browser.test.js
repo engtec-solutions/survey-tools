@@ -30,6 +30,12 @@ const open = async (w, tool, example) => {
   if (example) await w.page.until(`document.querySelector(".overall").textContent`);
 };
 
+const visible = (part) => `(() => { const b = document.querySelector(${quote(part)}).getBoundingClientRect();
+  return b.width > 0 && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; })()`;
+/** Drops a file on the page. `text` is the source of an expression. */
+const drop = (w, name, text) => w.page.evaluate(`(() => { const data = new DataTransfer(); data.items.add(new File([${text}], ${quote(name)}));
+  document.querySelector(".work").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data })); })()`);
+
 const steps = [
   [/^a screen of (\d+) by (\d+)$/, (w, width, height) => w.page.resize(Number(width), Number(height))],
   [/^I open the "([^"]*)" tool$/, (w, tool) => open(w, tool)],
@@ -38,7 +44,7 @@ const steps = [
   [/^it links to every tool$/, async (w) => {
     const links = await w.page.evaluate(`[...document.querySelectorAll("a.tool")].map((a) => a.href)`);
     assert.deepEqual(links, TOOLS.map((t) => `${site.address}${t.id}/`));
-    await w.page.until(`document.querySelectorAll(".picture .p-legs").length === ${TOOLS.length}`);
+    await w.page.until(`document.querySelectorAll(".picture .plan").length === ${TOOLS.length}`);
   }],
   [/^I open the simple version$/, (w) => w.page.open(`${site.address}accessible/`)],
   [/^its example can be calculated$/, async (w) => {
@@ -56,8 +62,7 @@ const steps = [
   }],
   [/^the observations, the plan and the results are all visible$/, async (w) => {
     for (const part of [".observations tbody tr:last-child", ".settings:last-child", ".plan-area .plan", ".checks tbody tr:last-child .verdict"]) {
-      assert.ok(await w.page.evaluate(`(() => { const b = document.querySelector(${quote(part)}).getBoundingClientRect();
-        return b.width > 0 && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; })()`), part);
+      assert.ok(await w.page.evaluate(visible(part)), part);
     }
   }],
   [/^I type this from the first cell of the control points, with Tab between the cells:$/, async (w, text) => {
@@ -79,6 +84,57 @@ const steps = [
     assert.equal(await w.page.evaluate(`document.querySelector(".switch-tool").textContent`), text);
     await w.page.click(".switch-tool");
     await w.page.until(`location.pathname.includes("least-squares") && document.documentElement.dataset.ready`);
+  }],
+  // Each reader has other fonts, so the layout must also be right with wide letters.
+  [/^the font is (usual|wide)$/, async (w, font) => {
+    if (font === "wide") {
+      await w.page.evaluate(`(() => { const s = new CSSStyleSheet(); s.replaceSync('* { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: .1em !important; }');
+        document.adoptedStyleSheets = [s]; return new Promise((done) => setTimeout(done, 100)); })()`);
+    }
+  }],
+  [/^no heading or value is cut off$/, async (w) => {
+    assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll(".sheet th, .sheet input[type=text], .common .turn, .setting input, .tabs button, .plan-size")]
+      .filter((i) => i.offsetWidth && i.scrollWidth > i.clientWidth + 1).map((i) => i.value || i.textContent)`), []);
+  }],
+  // The grid transformation
+  [/^the common points, the list, the plan and the results are all visible$/, async (w) => {
+    for (const part of [".common tbody tr:nth-child(4) .turn", ".common-pane .settings", ".source .data tbody tr:nth-child(3)", ".points-pane > .settings:last-child", ".plan-area .plan", ".checks .verdict"]) {
+      assert.ok(await w.page.evaluate(visible(part)), part);
+    }
+  }],
+  [/^I open the file "(.*)" with:$/, (w, name, text) => drop(w, name, quote(text))],
+  [/^I open a file of (\d+) points$/, async (w, points) => {
+    await drop(w, "long.csv", `["Point,Easting,Northing,Code", ...Array.from({ length: ${points} }, (_, i) => \`P\${i},\${463200 + (i % 300) / 2},\${318400 + Math.floor(i / 300) / 2},X\`)].join("\\n")`);
+  }],
+  [/^I paste this list:$/, async (w, text) => {
+    await w.page.evaluate(`document.querySelector(".source").focus()`);
+    await w.page.paste(text.replaceAll("|", "\t"));
+  }],
+  [/^the list says "(.*)"$/, (w, words) => w.page.until(shows(".list-name", words))],
+  [/^a warning says "(.*)"$/, (w, words) => w.page.until(shows(".wrong-way", words))],
+  [/^I follow the link in the warning$/, (w) => w.page.click(".wrong-way button")],
+  [/^there is no warning$/, (w) => w.page.until(`document.querySelector(".wrong-way").hidden`)],
+  [/^I switch point (\d+) on or off$/, (w, row) => w.page.click(`[data-use="${row - 1}"]`)],
+  [/^the residual of point (\d+) in E is "(.*)"$/, (w, row, value) => w.page.until(`document.querySelector(${quote(spot(row - 1, 5, ".common"))}).textContent === ${quote(value)}`)],
+  [/^point (\d+) is marked as the worst$/, async (w, row) => assert.equal(await w.page.evaluate(`document.querySelector(".common .worst").dataset.row`), String(row - 1))],
+  [/^the plan is drawn in "(.*)"$/, (w, side) => w.page.evaluate(`(() => { const s = document.querySelector(".side select"); s.value = ${quote(side)}; s.dispatchEvent(new Event("change")); })()`)],
+  [/^the plan has the value "(.*)"$/, (w, value) => w.page.until(`[...document.querySelectorAll(".plan-area text")].some((t) => t.textContent === ${quote(value)})`)],
+  [/^the direction says "(.*)"$/, (w, words) => w.page.until(shows(".direction", words))],
+  [/^I add the point "(.*)", "(.*)", "(.*)"$/, async (w, id, e, n) => {
+    await w.page.click(`[data-add="id"]`);
+    for (const value of [id, e, n]) {
+      await w.page.type(value);
+      await w.page.press("Enter");
+    }
+  }],
+  [/^a changed value is shown in less than (\d+) ms$/, async (w, limit) => {
+    const time = await w.page.evaluate(`(() => { const i = document.querySelector(${quote(input("common.0.ea"))}); const t = performance.now();
+      i.focus(); i.value = "463192.819"; i.dispatchEvent(new Event("input", { bubbles: true })); document.body.offsetHeight; return performance.now() - t; })()`);
+    assert.ok(time < Number(limit), `${time} ms`);
+  }],
+  [/^I load the page again$/, async (w) => {
+    await w.page.open(`${site.address}grid-transformation/`);
+    await w.page.until(`document.querySelector(".overall").textContent`);
   }],
   // Blocks of cells. A place is a row and a column, both from 0.
   [/^I drag from (\d+),(\d+) to (\d+),(\d+)$/, (w, a, b, c, d) => w.page.drag(spot(a, b), spot(c, d))],

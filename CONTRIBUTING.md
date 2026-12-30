@@ -29,6 +29,7 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
   | Folder | What it describes | Steps |
   | --- | --- | --- |
   | `features/calculation` | The calculation | `crates/core/tests/acceptance.rs` |
+  | `features/grid` | The calculation of the grid transformation | `crates/core/tests/grid_acceptance.rs` |
   | `features/app` | Entry, copy and paste, files and results | `tests/app.test.js` |
   | `features/browser` | The screen and the keyboard | `tests/browser.test.js` |
 
@@ -37,6 +38,8 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
 - Text on the screen is plain English with UK spelling: short sentences, one meaning, no idioms.
 - The site makes no request to any other site. It has no tracking and no cookies.
 - A tool fills the screen. On a desktop screen the page does not scroll: only a pane can.
+- Readers have different fonts. A column gets its width from `data-room`, the widest usual value, and
+  not from a number of pixels. The browser tests also use a wide font.
 - Results and drawings change as the user types. There is no "calculate" button.
 - Everything can be done from the keyboard, focus is visible and every control has a label.
 - The versions of the `wasm-bindgen` crate and tool must be the same. Change the version in
@@ -47,10 +50,11 @@ If you change the calculation, also run `tools/crosscheck.py`. If you change a d
 1. Add the tool to the list in `web/js/tools.js`.
 2. Write `web/js/tools/<id>.js`. It exports `mount(container)`, which builds the screen, and can
    export `explain()`, which shows the method. A traverse tool gives `mountTraverse` its settings
-   and a `results` function. Any other tool builds its own screen in `mount`.
+   and a `results` function. Any other tool builds its own screen in `mount`, as `web/js/transformation/screen.js`
+   does. `planPane`, `resultsPane`, `spreadsheet` and `splitter` are for every tool.
 3. Copy `web/bowditch/index.html` to `web/<id>/index.html`. Change the title, the description and
    `data-tool`.
-4. Add a drawing for the front page in `web/js/home.js`, if the tool has one.
+4. Add a drawing for the front page in `web/js/home.js`.
 5. Add the scenarios.
 
 The header, the front page and the offline copy then have the new tool.

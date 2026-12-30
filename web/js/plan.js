@@ -4,8 +4,6 @@ import { decimals } from "./format.js";
 import { fixed, grouped, h, svg } from "./dom.js";
 import { enlargement, legend, nextStep, roundDown } from "./plan-model.js";
 
-const EMPTY = { stations: [], references: [], others: [], flaggedLeg: null, misclosure: 0 };
-
 /** The view that shows every station, and the reference points if they are not far away. */
 export function fitView(plan, width, height, pad = 64) {
   const points = [...plan.stations, ...(plan.others ?? [])];
@@ -97,10 +95,16 @@ export function draw(plan, view, { width, height, enlarge, misclosure = true, el
       svg("line", { x1: end.x, y1: end.y, x2: rx, y2: ry, class: "p-misclosure" }),
       svg("circle", { cx: rx, cy: ry, r: 3.5, class: "p-misclosure-end" }));
   }
-  // A label that would cover another one is left out. It appears when there is space, after a zoom.
+  parts.push(...labels(taken, (l) => (l.row === active ? 0 : l.known ? 1 : 2)));
+  parts.push(north(width), scaleBar(view.scale, height));
+  return parts;
+}
+
+/** A label that would cover another one is left out. It appears when there is space, after a zoom. */
+export function labels(list, order) {
+  const parts = [];
   const boxes = [];
-  const important = (l) => (l.row === active ? 0 : l.known ? 1 : 2);
-  for (const t of taken.filter((l) => l.text).sort((a, b) => important(a) - important(b))) {
+  for (const t of list.filter((l) => l.text).sort((a, b) => order(a) - order(b))) {
     const anchor = t.side > 0.35 ? "start" : t.side < -0.35 ? "end" : "middle";
     const wide = t.text.length * 8; // An estimate is enough.
     const left = t.x - { start: 0, middle: wide / 2, end: wide }[anchor];
@@ -108,12 +112,11 @@ export function draw(plan, view, { width, height, enlarge, misclosure = true, el
     boxes.push({ left, wide, y: t.y });
     parts.push(svg("text", { x: t.x, y: t.y + 4.5, "text-anchor": anchor, class: t.name }, t.text));
   }
-  parts.push(north(width), scaleBar(view.scale, height));
   return parts;
 }
 
 /** The direction in the middle of the widest space between these directions. */
-function widestGap(directions) {
+export function widestGap(directions) {
   if (directions.length === 0) return [0, -1];
   const angles = directions.map(([x, y]) => Math.atan2(y, x)).sort((a, b) => a - b);
   const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + 2 * Math.PI) - a);
@@ -122,10 +125,10 @@ function widestGap(directions) {
   return [Math.cos(middle), Math.sin(middle)];
 }
 
-const triangle = (x, y) => `M${x} ${y - 9}l8.5 14.5h-17z`;
+export const triangle = (x, y) => `M${x} ${y - 9}l8.5 14.5h-17z`;
 
 /** The coordinate grid of a survey drawing: a cross at each intersection, with values at the edge. */
-function sheet(view, width, height, x, y) {
+export function sheet(view, width, height, x, y) {
   let step = roundDown(110 / view.scale);
   if (step * view.scale < 80) step = nextStep(step, true);
   const places = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
@@ -147,12 +150,12 @@ function sheet(view, width, height, x, y) {
       svg("text", { x: 10, y: y(n) + 4 }, `${decimals(n, places)} N`)));
 }
 
-function north(width) {
+export function north(width) {
   return svg("g", { transform: `translate(${width - 26} 14)`, class: "p-north" },
     svg("path", { d: "M0 0L7 24L0 18L-7 24Z" }), svg("text", { x: 0, y: 38, "text-anchor": "middle" }, "N"));
 }
 
-function scaleBar(scale, height) {
+export function scaleBar(scale, height) {
   const metres = roundDown(150 / scale);
   const length = metres * scale;
   return svg("g", { transform: `translate(14 ${height - 16})`, class: "p-scale" },
@@ -162,10 +165,25 @@ function scaleBar(scale, height) {
 
 // ---------------------------------------------------------------- The plan pane
 
-/** A plan that the user can move and zoom. `select` gets the row of a station that is clicked. */
-export function planPane({ logo, select }) {
+/** How a traverse is drawn. Another kind of plan has the same members. */
+const TRAVERSE = {
+  draw, fitView, enlargement, legend,
+  toggles: [
+    { key: "misclosure", text: "Misclosure", shown: (plan, text) => Boolean(text) },
+    { key: "ellipses", text: "Error ellipses", shown: (plan, text) => Boolean(text) && plan.stations.some((s) => s.ellipse) },
+  ],
+  isEmpty: (plan) => plan.stations.length === 0,
+  name: (plan) => `Plan of the traverse through ${plan.stations.map((s) => s.id).join(", ")}. North is at the top.`,
+  hint: "The plan starts with the start point and its reference.",
+};
+
+/**
+ * A plan that the user can move and zoom. `select` gets the row of a point that is clicked. `art`
+ * draws it, and `extra` is an element for the bar below it.
+ */
+export function planPane({ logo, select, art = TRAVERSE, extra = null }) {
   const area = svg("svg", { class: "plan", role: "img", tabindex: "0", "aria-label": "Plan" });
-  const hint = h("p", { class: "plan-hint" }, "The plan starts with the start point and its reference.");
+  const hint = h("p", { class: "plan-hint" }, art.hint);
   const readout = h("output", { class: "readout", "aria-hidden": "true" });
   const size = h("span", { class: "plan-size" });
   const times = h("span", { class: "plan-times" });
@@ -179,22 +197,22 @@ export function planPane({ logo, select }) {
       options[key] = !options[key];
       b.setAttribute("aria-pressed", options[key]);
       render();
-    }, { "aria-pressed": "true", class: "toggle" });
+    }, { "aria-pressed": "true", class: `toggle ${key}` });
     return b;
   };
-  const options = { misclosure: true, ellipses: true };
-  const showMisclosure = toggle("Misclosure", "misclosure");
-  const showEllipses = toggle("Error ellipses", "ellipses");
+  const options = Object.fromEntries(art.toggles.map((t) => [t.key, true]));
+  const toggles = art.toggles.map((t) => [t, toggle(t.text, t.key)]);
   const enlargeBar = h("span", { class: "enlarge" },
     button("−", "Draw them smaller", () => step(false)), times, button("+", "Draw them larger", () => step(true)));
   const footer = h("div", { class: "plan-foot" },
-    h("img", { src: logo, alt: "Engtec", width: 80, height: 16 }), size, h("span", { class: "grow" }), showMisclosure, showEllipses, enlargeBar);
+    h("img", { src: logo, alt: "Engtec", width: 80, height: 16 }), size, h("span", { class: "grow" }), extra, toggles.map(([, b]) => b), enlargeBar);
   const zoom = h("div", { class: "zoom" },
     button("+", "Zoom in", () => zoomAt(1.4)), button("−", "Zoom out", () => zoomAt(1 / 1.4)),
-    button("Fit", "Show the whole traverse (F)", fit));
+    button("Fit", "Show everything (F)", fit));
   const element = h("div", { class: "plan-pane" }, h("div", { class: "plan-area" }, area, hint, zoom, readout), footer);
 
-  let plan = EMPTY;
+  let plan = null;
+  const isEmpty = () => !plan || art.isEmpty(plan);
   let [width, height] = [800, 500];
   let view = { e: 0, n: 0, scale: 1 };
   let moved = false; // The user chose the view, so new values do not change it.
@@ -205,24 +223,24 @@ export function planPane({ logo, select }) {
   function render() {
     area.setAttribute("viewBox", `0 0 ${width} ${height}`);
     const enlarge = chosen ?? factor;
-    area.replaceChildren(...(plan.stations.length + (plan.others?.length ?? 0) > 0
-      ? draw(plan, view, { width, height, enlarge, active, ...options }) : []));
-    area.setAttribute("aria-label", plan.stations.length > 0
-      ? `Plan of the traverse through ${plan.stations.map((s) => s.id).join(", ")}. North is at the top.` : "Plan: nothing to draw yet");
-    const text = legend(plan, enlarge);
+    area.replaceChildren(...(plan && !(isEmpty() && !plan.others?.length)
+      ? art.draw(plan, view, { width, height, enlarge, active, ...options }) : []));
+    area.setAttribute("aria-label", isEmpty() ? "Plan: nothing to draw yet" : art.name(plan));
+    const text = plan && art.legend(plan, enlarge);
     size.textContent = text ? text.size : "";
     times.textContent = text ? `drawn × ${text.times}` : "";
     enlargeBar.hidden = !text || enlarge === 0;
-    showMisclosure.hidden = !text;
-    showEllipses.hidden = !text || !plan.stations.some((s) => s.ellipse);
-    hint.hidden = plan.stations.length > 0;
-    zoom.hidden = plan.stations.length === 0;
+    for (const [t, b] of toggles) b.hidden = !plan || !t.shown(plan, text);
+    hint.hidden = !isEmpty();
+    zoom.hidden = isEmpty();
   }
   function fit() {
     moved = false;
     chosen = null;
-    view = fitView(plan, width, height);
-    factor = enlargement(plan, view.scale);
+    if (plan) {
+      view = art.fitView(plan, width, height);
+      factor = art.enlargement(plan, view.scale);
+    }
     render();
   }
   function step(up) {
@@ -248,7 +266,7 @@ export function planPane({ logo, select }) {
   };
 
   area.addEventListener("wheel", (event) => {
-    if (plan.stations.length === 0) return;
+    if (isEmpty()) return;
     event.preventDefault();
     zoomAt(Math.exp(-Math.max(-200, Math.min(200, event.deltaY)) * 0.0016), ...local(event));
   }, { passive: false });
@@ -261,7 +279,7 @@ export function planPane({ logo, select }) {
   });
   area.addEventListener("pointermove", (event) => {
     const [px, py] = local(event);
-    if (plan.stations.length > 0) {
+    if (!isEmpty()) {
       readout.textContent = `${decimals(view.e + (px - width / 2) / view.scale, 2)} E   ${decimals(view.n - (py - height / 2) / view.scale, 2)} N`;
     }
     const before = pointers.get(event.pointerId);
@@ -305,9 +323,9 @@ export function planPane({ logo, select }) {
   return {
     element,
     update(next) {
-      plan = next ?? EMPTY;
-      if (moved && plan.stations.length > 0) {
-        factor = enlargement(plan, fitView(plan, width, height).scale);
+      plan = next;
+      if (moved && !isEmpty()) {
+        factor = art.enlargement(plan, art.fitView(plan, width, height).scale);
         render();
       } else fit();
     },
@@ -322,12 +340,12 @@ export function planPane({ logo, select }) {
 }
 
 /** A fixed drawing, for the printed report and the home page. */
-export function stillPlan(plan, width, height, pad) {
-  const view = fitView(plan, width, height, pad);
-  const enlarge = enlargement(plan, view.scale);
+export function stillPlan(plan, width, height, pad, art = TRAVERSE) {
+  const view = art.fitView(plan, width, height, pad);
+  const enlarge = art.enlargement(plan, view.scale);
   return {
     enlarge,
-    element: svg("svg", { class: "plan", viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Plan of the traverse" },
-      draw(plan, view, { width, height, enlarge })),
+    element: svg("svg", { class: "plan", viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": art.name(plan) },
+      art.draw(plan, view, { width, height, enlarge })),
   };
 }

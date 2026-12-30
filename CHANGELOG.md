@@ -23,6 +23,13 @@ These changes are for version 0.1.0.
 - A one-sided chi-squared test of the variance factor, at 5% unless another probability is chosen,
   and a limit of 4 for standardised residuals, which can also be changed. The optional members
   `chi_squared_percent` and `residual_limit` keep these choices in the traverse file.
+- A grid transformation tool, which converts coordinates between the national grid and a site grid:
+  - a least squares fit to two or more common points, with the scale computed, fixed at 1 or entered,
+    and the residuals, the RMS and a flag for a point that does not fit;
+  - conversion of a whole CSV file in either direction, with every other column kept;
+  - a plan in either grid with the lines of the other grid, a transformation file, a CSV export and a
+    printed report.
+- `grid-cli`, a command line tool for the grid transformation.
 - Blocks of cells in the tables: select them with the mouse or the keyboard, then copy, cut, clear or
   paste them. Blocks of the results can be copied too.
 - An optional `min_ratio` member in the traverse file, for the accuracy ratio that is required.

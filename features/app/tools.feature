@@ -5,9 +5,10 @@ Feature: A site of separate surveying tools
 
   Scenario: The site has a tool for each method
     Then the tools are:
-      | id            | title                    |
-      | bowditch      | Bowditch traverse        |
-      | least-squares | Least squares traverse   |
+      | id                  | title                  |
+      | bowditch            | Bowditch traverse      |
+      | least-squares       | Least squares traverse |
+      | grid-transformation | Grid transformation    |
     And every tool has a page with its title
     And the version on the screen is the version of the calculator
 

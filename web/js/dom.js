@@ -40,8 +40,8 @@ export function download(name, type, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** A safe file name from the name of the traverse. */
-export function fileName(name) {
+/** A safe file name from a name that the user typed. */
+export function fileName(name, usual = "traverse") {
   const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return safe || "traverse";
+  return safe || usual;
 }

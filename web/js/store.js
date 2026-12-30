@@ -17,7 +17,7 @@ export function fromText(text) {
 }
 
 // Storage can be full or turned off. The tools still work without it.
-function attempt(action) {
+export function attempt(action) {
   try {
     return action();
   } catch {
