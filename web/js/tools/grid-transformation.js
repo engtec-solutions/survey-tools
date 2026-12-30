@@ -14,7 +14,7 @@ export const tool = {
   },
 };
 
-const METHOD = [
+export const METHOD = [
   ["Transformation", [
     "E′ = E₀ + K (E cos θ − N sin θ)",
     "N′ = N₀ + K (N cos θ + E sin θ)",

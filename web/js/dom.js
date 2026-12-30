@@ -7,7 +7,7 @@ function build(node, attributes, children) {
     if (value === null || value === undefined || value === false) continue;
     node.setAttribute(key, value === true ? "" : value);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined));
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined));
   return node;
 }
 

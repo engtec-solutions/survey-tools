@@ -1,23 +1,15 @@
 // The scenarios in features/browser. They use the built site in dist/ and an installed Chrome.
-// The site is in a folder of the server, as on GitHub Pages, so an absolute link does not work.
 
 import assert from "node:assert/strict";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
-import { findChrome, launch, serve } from "./browser.js";
 import { run } from "./gherkin.js";
+import { openSite } from "./site.js";
 import { TOOLS } from "../web/js/tools.js";
 
 const path = (folder) => fileURLToPath(new URL(`../${folder}`, import.meta.url));
-const chrome = findChrome();
-// Without a browser the scenarios are skipped. In CI that would hide a problem, so it fails there.
-if (!chrome && process.env.CI) throw new Error("Chrome was not found. Set CHROME to the program.");
-const site = chrome && await serve(path("dist"), "/survey-tools/");
-const browser = chrome && await launch(chrome);
-after(async () => {
-  await browser?.stop();
-  site?.stop();
-});
+const { site, browser, stop } = await openSite();
+after(stop);
 
 const input = (name) => `[data-path="${name}"]`;
 const quote = JSON.stringify;
@@ -47,14 +39,6 @@ const steps = [
     assert.deepEqual(links, TOOLS.map((t) => `${site.address}${t.id}/`));
     await w.page.until(`document.querySelectorAll(".picture .plan").length === ${TOOLS.length}`);
   }],
-  [/^I open the simple version$/, (w) => w.page.open(`${site.address}accessible/`)],
-  [/^its example can be calculated$/, async (w) => {
-    await w.page.click(`[data-example="link-traverse"]`);
-    await w.page.until(shows("#status", "is open"));
-    await w.page.click("#calculate");
-    await w.page.until(shows("#results", "1 in 56 825"));
-  }],
-  [/^it explains the chi-squared test$/, (w) => w.page.until(shows("#results", "The limit is 2.60, from a chi-squared test with a probability of error of 5%"))],
   [/^I choose "(.*)" for "(.*)"$/, (w, value, name) => w.page.evaluate(`(() => { const list = document.querySelector(${quote(`[data-path="${name}"]`)});
     list.focus(); list.value = ${quote(value)}; list.dispatchEvent(new Event("input", { bubbles: true })); })()`)],
   [/^the page does not scroll$/, async (w) => {
@@ -220,7 +204,7 @@ const steps = [
 ];
 
 run(path("features/browser"), steps, {
-  skip: chrome ? false : "Chrome was not found",
+  skip: browser ? false : "Chrome was not found",
   createWorld: async () => ({ page: await browser.page() }),
   endWorld: async ({ page }) => {
     const { errors } = page;

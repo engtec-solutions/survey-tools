@@ -1,10 +1,10 @@
 // What the grid transformation shows in its results. The data has no page elements in it.
 
-import { grouped } from "../dom.js";
+import { fileName, grouped } from "../dom.js";
 import { angle, decimals, fine, metres, mm } from "../format.js";
 import { toTabs } from "../tabs.js";
-import { convertedRow, convertedTitles, count, unread } from "./list.js";
-import { systemName } from "./state.js";
+import { columnCount, convertedRow, convertedTitles, count, exportList, unread } from "./list.js";
+import { get, systemName, toFile } from "./state.js";
 
 /** The most rows that a table on the screen has. The export has every row. */
 export const MOST_ROWS = 500;
@@ -129,4 +129,22 @@ export function convertedTab(state, converted, most) {
     none > 0 ? `${plural(none)} without coordinates. ${none === 1 ? "Its row is" : "Their rows are"} kept in the export.` : null,
   ].filter(Boolean);
   return { id: "converted", tables: [table], note: notes.join(" ") || null };
+}
+
+/** The export: the name of the file and its text. */
+export function exportFile(state, converted) {
+  const [, to] = route(state);
+  const base = state.list.name?.replace(/\.[^.]*$/, "") || state.name;
+  return {
+    name: `${fileName(base, "points")}-${fileName(to, "converted")}.csv`,
+    text: exportList(state.list, converted, to, { decimals: Number(state.decimals), output: state.output }),
+  };
+}
+
+/** What "Report a problem" says about the transformation: the form of the list, but not its rows. */
+export function describe(state) {
+  const { file, problems } = toFile(state);
+  const { list } = state;
+  const facts = list ? [["Points to convert", `${count(list)}, columns ${list.id + 1}, ${list.e + 1}, ${list.n + 1} of ${columnCount(list)}, first in row ${list.first + 1}, separator ${JSON.stringify(list.delimiter)}, ${state.output === "add" ? "new columns" : "in place"}, ${state.decimals} decimals`]] : [];
+  return { file, facts, unread: problems.map((p) => [p.path, get(state, p.path)]) };
 }

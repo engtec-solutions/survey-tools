@@ -15,7 +15,7 @@ const MODES = ["computed", "one", "entered"];
 const LEAST_ROWS = 5;
 
 const blankRow = () => ({ use: true, id: "", ea: "", na: "", eb: "", nb: "" });
-const isBlankRow = (row) => TYPED.every((c) => !row[c].trim());
+export const isBlankRow = (row) => TYPED.every((c) => !row[c].trim());
 
 export const blank = () => ({ name: "", systems: [...NAMES], common: complete([]), ...OPTIONS, list: null });
 
@@ -72,6 +72,25 @@ export function removeRow(state, index) {
   return { ...state, common: complete(state.common.toSpliced(index, 1)) };
 }
 
+const FIELDS = { id: "Name", ea: "Easting", na: "Northing", eb: "Easting", nb: "Northing" };
+
+/** Where a cell is, in words. */
+export function place(state, path) {
+  const [group, index, column] = path.split(".");
+  if (group === "common") {
+    const point = state.common[index].id.trim() || `point ${Number(index) + 1}`;
+    if (column === "id") return `Name of point ${Number(index) + 1}`;
+    return `${FIELDS[column]} of ${point}, ${systemName(state, column.endsWith("a") ? 0 : 1)}`;
+  }
+  return { systems: "Name of the second grid", scale: "Scale factor", tolerance: "Limit for the residuals" }[group];
+}
+
+/** Where the points to convert should be, so that their columns can be found. */
+export function near(state) {
+  const [e, n] = state.direction === "a_to_b" ? ["ea", "na"] : ["eb", "nb"];
+  return state.common.map((r) => ({ e: Number(r[e]), n: Number(r[n]) })).find((p) => p.e && p.n) ?? null;
+}
+
 // ---------------------------------------------------------------- Blocks
 
 /** The text of a block. `residual(row, column)` gives the text of a computed cell. */
@@ -123,6 +142,19 @@ export function fromFile(file) {
     tolerance: String(file.tolerance_mm ?? OPTIONS.tolerance),
     direction: file.direction ?? OPTIONS.direction,
   };
+}
+
+/**
+ * Reads the text of a file. Gives { state }, or { message } if it is not a transformation file. The
+ * points to convert stay, so that the transformation can be used for them. `fit` is the calculation.
+ */
+export function readFile(text, fit, list) {
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch { /* The next test says so. */ }
+  const problem = data ? (fit(data).errors ?? []).find((e) => e.kind === "file") : { message: "It is not a transformation file." };
+  return problem ? { message: problem.message } : { state: { ...fromFile(data), list } };
 }
 
 /** To the file format, with the row of each point and a problem for each cell that cannot be read. */

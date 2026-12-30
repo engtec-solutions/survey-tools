@@ -7,6 +7,7 @@
 import { formatAngle, formatMetres, parseAngle, parseNumber } from "./parse.js";
 
 export const POINTS = ["start", "start_ref", "end", "end_ref"];
+export const POINT_NAMES = { start: "Start", start_ref: "Start reference", end: "End", end_ref: "End reference" };
 export const COLUMNS = ["name", "angle", "dist"];
 export const POINT_COLUMNS = ["id", "e", "n"];
 const DEFAULTS = { angle_sec: "5", dist_mm: "2", dist_ppm: "2", k: "10", min_ratio: "10000", chi_squared_percent: "5", residual_limit: "4" };
@@ -127,6 +128,17 @@ export function between(state, index) {
   return near && (near.back || near.forward) ? `${near.back || "?"}, ${near.forward || "?"}` : "";
 }
 
+/** Where a cell is, in words. `settings` is the list of settings of the tool. */
+export function place(state, path, settings) {
+  const [group, index, column] = path.split(".");
+  if (group === "rows") {
+    const station = get(state, `rows.${index}.name`).trim() || `station ${Number(index) + 1}`;
+    return { name: `Name of station ${Number(index) + 1}`, angle: `Angle at ${station}`, dist: `Distance from ${station}` }[column];
+  }
+  if (group === "settings") return settings.find((s) => s.key === index)?.label ?? "Settings";
+  return `${POINT_NAMES[group]} ${{ id: "name", e: "Easting", n: "Northing" }[index]}`;
+}
+
 // ---------------------------------------------------------------- Files
 
 const sameplace = (a, b) => a && b && a.id === b.id && a.e === b.e && a.n === b.n;
@@ -209,6 +221,21 @@ export function toFile(state, shown = Object.keys(DEFAULTS)) {
     problems.push({ path: "settings.min_ratio", message: "The ratio must be from 1 to 10000000." });
   }
   return { file, rows, problems };
+}
+
+/**
+ * Reads the text of a file. Gives { state }, or { message } if it is not a traverse file. A file with
+ * missing values opens, so that it can be completed. `calculateText` is the calculation.
+ */
+export function readFile(text, calculateText) {
+  const problem = (calculateText(text).errors ?? []).find((e) => e.kind !== "value");
+  return problem ? { message: problem.message } : { state: fromFile(JSON.parse(text)) };
+}
+
+/** What "Report a problem" says about the traverse. */
+export function describe(state) {
+  const { file, problems } = toFile(state);
+  return { file, unread: problems.map((p) => [p.path, get(state, p.path)]) };
 }
 
 // ---------------------------------------------------------------- Checking and calculating

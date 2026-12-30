@@ -20,10 +20,9 @@ import { splitter } from "./splitter.js";
 import * as store from "./store.js";
 import { TOOLS } from "./tools.js";
 import {
-  between, blank, COLUMNS, evaluate, fromFile, get, insertRow, isBlank, POINT_COLUMNS, POINTS, removeRow, set, tidy, toFile,
+  between, blank, COLUMNS, describe, evaluate, get, insertRow, isBlank, place, POINT_COLUMNS, POINT_NAMES, POINTS, readFile, removeRow, set, tidy, toFile,
 } from "./traverse.js";
 
-const POINT_NAMES = { start: "Start", start_ref: "Start reference", end: "End", end_ref: "End reference" };
 const INVITE = {
   title: "Type or paste a traverse",
   text: "The plan and the results appear as you enter the values. To paste, copy the station, angle and distance columns from a spreadsheet and select the first cell of the observations.",
@@ -151,7 +150,7 @@ export async function mountTraverse(container, tool) {
       say("This browser does not let the site keep your traverse. Save it as a file before you close the page.");
     }
     outcome = evaluate(state, calculate, shown);
-    for (const p of outcome.problems) p.place = p.path ? place(p.path) : "";
+    for (const p of outcome.problems) p.place = p.path ? place(state, p.path, tool.settings) : "";
     view = outcome.status === "done" ? tool.results(outcome) : null;
     plan = view && !view.unsolved ? fromResult(outcome, tool.method) : fromEntry(state);
     if (whole) drawing.reset();
@@ -208,17 +207,6 @@ export async function mountTraverse(container, tool) {
     }
   }
 
-  /** Where a cell is, in words. */
-  function place(path) {
-    const [group, index, column] = path.split(".");
-    if (group === "rows") {
-      const station = get(states.value, `rows.${index}.name`).trim() || `station ${Number(index) + 1}`;
-      return { name: `Name of station ${Number(index) + 1}`, angle: `Angle at ${station}`, dist: `Distance from ${station}` }[column];
-    }
-    if (group === "settings") return tool.settings.find((s) => s.key === index)?.label ?? "Settings";
-    return `${POINT_NAMES[group]} ${{ id: "name", e: "Easting", n: "Northing" }[index]}`;
-  }
-
   /** Marks the cell and its station. With `focus`, the cursor goes there too. */
   function select(path, focus) {
     const input = container.querySelector(`[data-path="${path}"]`);
@@ -272,11 +260,10 @@ export async function mountTraverse(container, tool) {
     download(`${fileName(data.name)}.json`, "application/json", `${JSON.stringify(data, null, 2)}\n`);
     return say("The traverse file is in your downloads folder.");
   }
-  /** Shows the text of a file. A file with missing values opens, so that it can be completed. */
   function openText(text, title) {
-    const problem = (calculateText(text).errors ?? []).find((e) => e.kind !== "value");
-    if (problem) return say(`${title} was not opened. ${problem.message}`);
-    return replace(fromFile(JSON.parse(text)), title === "The example" ? null : `${title} is open.`);
+    const { state, message } = readFile(text, calculateText);
+    if (message) return say(`${title} was not opened. ${message}`);
+    return replace(state, title === "The example" ? null : `${title} is open.`);
   }
   async function openExample(id) {
     try {
@@ -372,10 +359,7 @@ export async function mountTraverse(container, tool) {
       ? report({ tool, done: outcome, view, plan, logo: asset("img/engtec-logo-navy.svg") }) : []));
   });
 
-  reportData(() => {
-    const { file: data, problems } = toFile(states.value);
-    return { file: data, unread: problems.filter((p) => !p.missing).map((p) => [p.path, get(states.value, p.path)]) };
-  });
+  reportData(() => describe(states.value));
 
   // ---------------------------------------------------------------- Start
 
@@ -397,16 +381,18 @@ export async function mountTraverse(container, tool) {
   }
 }
 
+export const CONVENTIONS = ["Conventions", [
+  "Angles are clockwise from the back station to the forward station. The first is from the start reference. The last is to the end reference.",
+  "Bearings are whole circle bearings, clockwise from grid north. Distances are horizontal.",
+  "Misclosure = computed − known. Corrections are added. Residual = adjusted − observed.",
+  "Nothing is rounded during the calculation.",
+]];
+
 /** The method and conventions of a tool, for its menu. */
 export function explain(tool) {
   const part = ([title, lines]) => [h("h3", {}, title), h("ul", {}, lines.map((l) => h("li", {}, l)))];
   dialog(tool.report, [
-    ...part(["Conventions", [
-      "Angles are clockwise from the back station to the forward station. The first is from the start reference. The last is to the end reference.",
-      "Bearings are whole circle bearings, clockwise from grid north. Distances are horizontal.",
-      "Misclosure = computed − known. Corrections are added. Residual = adjusted − observed.",
-      "Nothing is rounded during the calculation.",
-    ]]),
+    ...part(CONVENTIONS),
     ...tool.explain.flatMap(part),
   ]);
 }

@@ -56,7 +56,7 @@ function expand({ name, steps, examples }) {
   const fill = (text, row) => text?.replace(/<([^>]+)>/g, (all, key) => row[titles.indexOf(key)] ?? all);
   return rows.map((row) => ({
     name: `${name} (${row.join(", ")})`,
-    steps: steps.map((s) => ({ ...s, line: fill(s.line, row), text: fill(s.text, row) })),
+    steps: steps.map((s) => ({ ...s, line: fill(s.line, row), text: fill(s.text, row), table: s.table?.map((cells) => cells.map((c) => fill(c, row))) })),
   }));
 }
 

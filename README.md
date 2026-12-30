@@ -33,21 +33,55 @@ Every tool:
 
 Your data stays on your device. There is no tracking and there are no cookies.
 
-There is also a simple version of the traverse adjustment at `accessible/`, as one ordinary page.
+## Two versions
+
+Every tool has two versions. They use the same calculation, the same files and the same saved data,
+so a visitor can change from one to the other in the middle of the work.
+
+| Version | For | Address |
+| --- | --- | --- |
+| **Full version** | A desktop or a laptop. It uses the whole screen | `/`, `/bowditch/`, `/least-squares/`, `/grid-transformation/` |
+| **Accessible version** | A phone or a tablet, a screen reader, large text, or a keyboard only. It has one column and one task on each page | The same addresses after `/accessible` |
+
+`web/js/choose.js` runs before the page is drawn and selects the version:
+
+1. If the visitor followed a link to the other version, that choice is kept in the browser and it is
+   always used.
+2. Without a choice, an address of the accessible version opens the accessible version.
+3. Without a choice, an address of the full version opens the accessible version if the main pointer
+   is a finger or the window is not wider than 37.5em (600 pixels at the usual text size). Otherwise
+   it opens the full version.
+
+The pointer is the best sign of a phone or a tablet, in any position. A laptop with a touch screen
+has a mouse or a touchpad as its main pointer, so it gets the full version. The width also finds a
+desktop browser at 400% zoom. Every page has a link to the same page in the other version. Without
+JavaScript no version is selected, and the page has a plain link.
+
+The accessible version is written for [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. Its
+components follow the patterns of the [GOV.UK Design System](https://design-system.service.gov.uk/),
+such as the task list, the error summary and the summary list. No code or styling is copied from it.
+A page inside a tool has an address after `#`, such as `accessible/bowditch/#/station/1`, so "Back"
+in the browser works. `?example=link-traverse` opens an example in both versions.
+
+The tests go through every page of the accessible version in every state. They check it with
+[axe-core](https://github.com/dequelabs/axe-core), at widths from 320 pixels, with wide fonts, with
+wide text spacing and with letters of two times the size.
 
 ## Build, test and run
 
 You need [Rust](https://rustup.rs) and the `wasm-bindgen` tool. `rust-toolchain.toml` selects the
 Rust version and the WebAssembly target. The tests of the site need
-[Node.js](https://nodejs.org) 22.15 or later and Chrome or Chromium. There are no packages to install.
+[Node.js](https://nodejs.org) 22.15 or later and Chrome or Chromium.
+The site uses no package. `npm ci` installs the only one for the tests, axe-core.
 
 ```bash
-cargo install wasm-bindgen-cli --version 0.2.129 --locked
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
 
 cargo test                                     # the calculation
 ./build.sh                                     # builds the site into dist/
+npm ci                                         # the accessibility checker for the tests
 npm test                                       # entry, copy and paste, files, results
-npm run test:browser                           # the screens, in Chrome
+npm run test:browser                           # the screens of both versions, in Chrome
 python3 -m http.server --directory dist 8080   # then open http://localhost:8080
 ```
 
@@ -75,6 +109,7 @@ read.
 | `crates/cli` | The command line tools `traverse-cli` and `grid-cli` |
 | `crates/wasm` | The WebAssembly wrapper for the site |
 | `web` | The site: HTML, CSS and JavaScript modules, with no framework |
+| `web/accessible` | The accessible version. It uses the calculation, the data and the results of `web/js` |
 | `web/js/tools` | One module for each tool. `web/js/tools.js` is the list of tools |
 | `web/js/transformation` | The parts of the grid transformation tool |
 | `features` | The user stories as Gherkin scenarios. The tests run them |
@@ -302,7 +337,7 @@ cargo build && python3 tools/crosscheck.py
 
 ## Reporting a problem
 
-"Report a problem" at the top of each page opens a dialog. It shows the whole report: the
+"Report a problem" at the top of each page opens a dialog. In the accessible version it is a page. It shows the whole report: the
 description, the tool, the version, the browser, the size of the window, the last errors of the
 program and the data that is entered. The data can be left out. The button then opens the GitHub form
 in `.github/ISSUE_TEMPLATE/problem.yml` with its boxes filled in. Nothing is sent until the user
@@ -314,13 +349,14 @@ connection, the report can be copied or downloaded.
 `.github/workflows/pages.yml` runs all of the checks on each push to `main`. It then deploys the
 site to GitHub Pages. In the repository settings, under Pages, set the source to "GitHub Actions".
 
-The site is at <https://engtec-solutions.github.io/survey-tools/>. To use a subdomain, enter it in the
-same settings page and add a DNS `CNAME` record that points to `engtec-solutions.github.io`. A `CNAME`
-file in the repository is not needed. All of the links in the site are relative, so it works at any
-address. The browser tests run it below `/survey-tools/`.
+The site is at <https://tools.engtec.uk>. The address is entered in the same settings page, and a DNS
+`CNAME` record points to `engtec-solutions.github.io`. A `CNAME` file in the repository is not needed.
+All of the links in the site are relative, so it works at any address. The browser tests run it below
+`/survey-tools/`.
 
 `build.sh` writes the version from `Cargo.toml` and the commit into the site. They are at the top of
-every page. If `web/` is served without a build, the version is "dev".
+every page, and at the bottom in the accessible version. If `web/` is served without a build, the
+version is "dev".
 
 ## Contributing and security
 

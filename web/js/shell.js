@@ -3,9 +3,9 @@
 import { h } from "./dom.js";
 import { REPOSITORY, versionText } from "./problem.js";
 import { SITE, TOOLS } from "./tools.js";
+import { asset, otherVersion } from "./versions.js";
 
-/** The address of a file of the site, from any page. */
-export const asset = (path) => new URL(`../${path}`, import.meta.url).href;
+export { asset };
 
 /** The version, as a link to the list of changes. */
 const versionLink = () => h("a", { class: "version", href: `${REPOSITORY}/blob/main/CHANGELOG.md`, target: "_blank", rel: "noopener noreferrer", title: "Version. Opens the list of changes on GitHub." }, versionText());
@@ -15,7 +15,6 @@ export function header(current, explainTool, report) {
   problem.addEventListener("click", report);
   const items = [
     ...(explainTool ? [["Method", explainTool], ["Keyboard shortcuts", shortcuts]] : []),
-    ["Simple version", asset("accessible/")],
     ["Report a problem", report],
     ["About", about],
   ];
@@ -24,7 +23,7 @@ export function header(current, explainTool, report) {
       h("img", { src: asset("img/engtec-logo-white.svg"), alt: "Engtec", width: 120, height: 24 }), h("span", {}, "Survey Tools")),
     h("nav", { "aria-label": "Tools" }, TOOLS.map((t) =>
       h("a", { href: asset(`${t.id}/`), "aria-current": t.id === current ? "page" : null }, t.title))),
-    problem, versionLink(), menu("Menu", items, "align-end"));
+    h("a", { class: "other-version", href: otherVersion("accessible", current) }, "Accessible version"), problem, versionLink(), menu("Menu", items, "align-end"));
 }
 
 /** A button that opens a list. An item is a title with an address or an action. */

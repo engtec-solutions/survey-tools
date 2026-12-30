@@ -2,6 +2,7 @@
 // need no browser. Run ./build.sh first.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -74,6 +75,25 @@ class World {
 }
 
 const steps = [
+  // The command line
+  [/^I calculate the file "(.*)" with "(.*)"$/, (w, file, program) => {
+    w.file = JSON.parse(text(file));
+    w.printed = JSON.parse(execFileSync("cargo", ["run", "--quiet", "--locked", "-p", "traverse-cli", "--bin", program, "--", file], { cwd: root, encoding: "utf8" }));
+  }],
+  // The two programs have different functions for sines and cosines, so the last bit of a number that
+  // is not rounded can be different. Everything that the site shows must be the same.
+  [/^the site shows the same digits for that file in every result$/, (w) => {
+    assert.equal(w.printed.ok, true);
+    const views = w.file.systems
+      ? [[gridExample(), fitGrid, gridResults]]
+      : [...modules].filter(([id]) => id !== "grid-transformation").map(([, tool]) => [t.fromFile(w.file), calculate, (outcome) => tool.results(outcome)]);
+    for (const [state, solve, show] of views) {
+      const outcome = (w.file.systems ? g : t).evaluate(state, solve);
+      const words = (result) => JSON.stringify(show({ ...outcome, result }, state));
+      assert.ok(words(outcome.result).length > 1000);
+      assert.equal(words(outcome.result), words(w.printed));
+    }
+  }],
   // Entering
   [/^a new traverse$/, (w) => { w.states = history(t.blank()); }],
   [/^the example "(.*)"$/, (w, name) => { w.states = history(t.fromFile(example(name))); w.file = example(name); }],

@@ -1,191 +1,79 @@
-// Shows the result, with a short explanation of each part.
+// The results of a tool as one page. The data comes from the module of the tool in js/tools/, so
+// both versions show the same text.
 
-import { fixed, grouped, h } from "../../js/dom.js";
-import { drawPlan } from "./plan.js";
+import { h } from "../../js/dom.js";
+import { stillPlan } from "../../js/plan.js";
+import { details, link, list, summary, table, tag } from "./parts.js";
 
-// Below this, with 3 degrees of freedom, the standard errors that were entered may be too large.
-const LOW_SIGMA0 = 0.6;
+const VERDICTS = new Map([[true, ["pass", "Every check is within its limit."]], [false, ["fail", "At least one check is outside its limit."]], [null, ["no check", "There is nothing to compare."]]]);
+export const verdict = (pass) => VERDICTS.get(pass)[0];
+const verdictTag = (pass) => tag(verdict(pass).replace(/^./, (c) => c.toUpperCase()), verdict(pass).replace(" ", "-"));
 
-const metres = (v) => fixed(v, 3);
-const seconds = (v) => fixed(v, 1);
-const mm = (v) => fixed(v, 1);
+/** `extra` is what the results are about, such as "pass" or "not ready". */
+export const resultsTitle = (name, view) => `${name}: ${!view ? "not ready" : view.unsolved ? "no solution" : verdict(view.pass)}`;
 
-export function show(section, traverse, result) {
-  const { bowditch, least_squares: ls } = result;
-  const done = ls.status === "ok";
-  section.replaceChildren(
-    reportHeader(traverse, result),
-    h("div", { class: "print-only" }, inputTables(traverse, bowditch)),
-    h("h2", { id: "h-results", tabindex: "-1" }, "Results"),
-    h("p", { id: "stale", class: "notice warn", hidden: true }, "The input has changed. These results are not for the current input. Select Calculate again."),
-    h("div", { class: "buttons screen-only" },
-      h("button", { type: "button", id: "csv" }, "Export results as CSV"),
-      h("button", { type: "button", id: "print" }, "Print report")),
-    summary(bowditch, ls),
-    plan(traverse, result),
-    bowditchTables(traverse, bowditch),
-    done
-      ? h("div", {}, leastSquaresTable(ls), residualTable(ls), comparisonTable(result.comparison))
-      : h("div", {}, h("h3", {}, "Least squares"), h("p", { class: "notice warn" }, ls.message)));
-  section.hidden = false;
-}
-
-// ---------------------------------------------------------------- Tables
-
-/** Columns are [title, "text" or "number"]. A row can be marked as a total. */
-function table(title, columns, rows, foot) {
-  const cells = (row, tag) => row.map((cell, i) =>
-    h(i === 0 ? "th" : tag, { scope: i === 0 ? "row" : null, class: columns[i][1] }, cell));
-  return h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": title },
-    h("table", { class: columns.length > 4 ? "data wide" : "data" },
-      h("caption", {}, title),
-      h("thead", {}, h("tr", {}, columns.map(([name, kind]) => h("th", { scope: "col", class: kind }, name)))),
-      h("tbody", {}, rows.map((row) => h("tr", {}, cells(row, "td")))),
-      foot ? h("tfoot", {}, h("tr", {}, cells(foot, "td"))) : null));
-}
-
-function meaning(...text) {
-  return h("p", { class: "meaning" }, h("strong", {}, "What this means: "), ...text);
-}
-
-function reportHeader(traverse, result) {
-  const date = new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
-  return h("div", { class: "print-only report-header" },
-    h("img", { src: "../img/engtec-logo-navy.svg", alt: "Engtec Solutions Ltd", width: 190, height: 38 }),
-    h("h1", {}, "Traverse adjustment report"),
-    h("p", {}, h("strong", {}, traverse.name || "Traverse without a name"),
-      ` (${result.kind} traverse). Calculated on ${date}.`));
-}
-
-function inputTables(t, bowditch) {
-  const rows = [["Start point", t.start], ["Start reference", t.start_ref], ["End point", t.end], ["End reference", t.end_ref]];
-  const k = bowditch.allowable.k_sec;
+/** `address` gives the page for a cell. */
+export function resultParts({ view, address, plan, art, close = [] }) {
+  if (view.unsolved) return [h("p", {}, view.unsolved)];
+  const [first, ...others] = view.tabs.flatMap((t) => t.tables);
+  const shown = h("div", { class: "drawing" });
+  drawing(shown, plan, art);
   return [
-    h("h2", {}, "Input"),
-    table("Control points", [["Point", "text"], ["Name", "text"], ["E (m)", "number"], ["N (m)", "number"]],
-      rows.map(([title, p]) => [title, p.id, metres(p.e), metres(p.n)])),
-    table("Observations", [["Station", "text"], ["Angle from", "text"], ["Angle to", "text"], ["Observed angle", "number"], ["Distance to the next station (m)", "number"]],
-      bowditch.angles.map((a, i) => [a.at, a.back, a.forward, a.observed_dms, t.legs[i] ? metres(t.legs[i].dist) : "–"])),
-    h("p", {}, `Standard errors: angle ${t.sigma.angle_sec}″, distance ${t.sigma.dist_mm} mm and ${t.sigma.dist_ppm} ppm. Allowable misclosure factor K: ${k}″. Chi-squared test: ${t.chi_squared_percent ?? 5}% probability of error. Limit of a standardised residual: ${t.residual_limit ?? 4}.`),
+    h("div", { class: `verdict ${verdict(view.pass).replace(" ", "-")}` }, h("p", {}, VERDICTS.get(view.pass)[1]),
+      view.checkFirst ? h("p", {}, view.firstWords[0], link(view.checkFirst.name, address(view.checkFirst.path)), view.firstWords[1]) : null),
+    (view.notes ?? []).map((n) => h("p", { class: "inset" }, n)),
+    h("h2", {}, view.checks.length === 1 ? "Check" : "Checks"),
+    view.checks.map((c) => h("div", { class: "check" }, h("h3", {}, c.name), summary([
+      ["Result", h("span", {}, h("strong", {}, c.value), " ", verdictTag(c.pass))], ["Limit", c.limit],
+      ...(c.also ? [["Also", `${c.also[0]}, limit ${c.also[1]}`]] : []),
+      ...(c.caption ? [["Based on", c.caption]] : []), ...(c.note ? [["Note", c.note]] : [])]))),
+    h("h2", {}, first.title),
+    table({ ...first, title: first.title }),
+    h("h2", {}, "Plan"), shown,
+    h("h2", {}, "Details"),
+    h("div", { class: "group" },
+      details("Values of the calculation", summary(view.facts, { "data-facts": "" })),
+      view.formula ? details(`Formulas: ${view.formula.title}`, h("div", { class: "formula" }, view.formula.lines.map((l) => h("p", {}, l)), h("h3", {}, "Example"), view.formula.example.map((l) => h("p", {}, l)))) : null,
+      others.map((t) => details(t.title, table(t))), close),
   ];
 }
 
-// ---------------------------------------------------------------- Summary
+/** The plan at the size of its place, so that its letters are never small. */
+function drawing(place, plan, art) {
+  let width = 0;
+  const caption = h("p", { class: "hint" });
+  new ResizeObserver(([{ contentRect }]) => {
+    const now = Math.round(contentRect.width);
+    if (now === width || now === 0) return;
+    width = now;
+    requestAnimationFrame(() => {
+      const height = Math.round(Math.max(260, Math.min(480, width * 0.7)));
+      const { element, enlarge } = stillPlan(plan, width, height, width < 500 ? 46 : 64, art);
+      const text = art ? art.legend(plan, enlarge) : null;
+      caption.textContent = text && enlarge > 0 ? `${text.size}. Drawn ${text.times} times larger than the plan.` : "";
+      place.replaceChildren(element, caption);
+    });
+  }).observe(place);
+}
 
-function summary(b, ls) {
-  const { within_limit: pass, limit_sec: limit, k_sec: k } = b.allowable;
-  const card = (title, value, verdict, text, bad) =>
-    h("div", { class: bad ? "card bad" : "card" },
-      h("h3", {}, title),
-      h("p", { class: "value" }, value),
-      verdict ? h("p", { class: "verdict" }, verdict) : null,
-      h("p", {}, text));
-  const cards = [
-    card("Angular misclosure", `${seconds(b.angular_misclosure_sec)}″`,
-      pass ? "Pass: within the limit" : "Fail: outside the limit",
-      `The limit is ${seconds(limit)}″ (${k}″ × √${b.angles.length}). The limit comes from the job specification. Make sure that K is the value for your job.`
-        + (pass ? "" : " Look for a mistake in the angles or the control points before you use these results."),
-      !pass),
-    card("Linear misclosure", `${metres(b.linear_misclosure_m)} m`, null,
-      "This is the distance between the calculated end point and the known end point, after the angles are corrected."),
-    card("Accuracy ratio", b.accuracy_ratio === null ? "No misclosure" : `1 in ${grouped(b.accuracy_ratio)}`, null, ratioText(b)),
+/** What is still needed or wrong, with a link to each value. `place` gives the words for a cell. */
+export function todoParts({ problems, address, place }) {
+  const part = (title, items) => (items.length === 0 ? [] : [h("h2", {}, title), list(items.map((p) => {
+    const text = p.path ? place(p.path) : p.message;
+    return [link(text, address(p.path)), p.path && !p.missing ? `: ${p.message}` : ""];
+  }))]);
+  const wrong = problems.filter((p) => !p.missing);
+  const missing = problems.filter((p) => p.missing);
+  return [
+    ...part(wrong.length === 1 ? "Correct this value" : "Correct these values", wrong),
+    ...part(missing.length === 1 ? "One value is still needed" : `${missing.length} values are still needed`, missing),
   ];
-  if (ls.status === "ok") {
-    const { chi_squared_test: test } = ls;
-    cards.push(
-      card("Variance factor", fixed(ls.variance_factor, 2), test.within_limit ? "Pass: within the limit" : "Fail: outside the limit", factorText(ls), !test.within_limit),
-      card("Degrees of freedom", String(ls.degrees_of_freedom), null,
-        "This is the number of extra observations. They are the only check on the work. A single traverse always has 3."));
-  }
-  return h("div", { class: "cards" }, cards);
 }
 
-function ratioText(b) {
-  if (b.accuracy_ratio === null) return "The traverse closes exactly on the known end point.";
-  const length = b.accuracy_ratio / 1000;
-  return `The misclosure is 1 mm for each ${length >= 10 ? grouped(length) : fixed(length, 1)} m of traverse. A larger number is better. Compare it with the minimum ratio in the job specification.`;
-}
-
-function factorText(ls) {
-  const { chi_squared_test: test, degrees_of_freedom: freedom, sigma0 } = ls;
-  const limit = `The limit is ${fixed(test.variance_factor_limit, 2)}, from a chi-squared test with a probability of error of ${test.probability_percent}% and ${freedom} degrees of freedom. σ₀ is ${fixed(sigma0, 2)}, and its limit is ${fixed(test.sigma0_limit, 2)}.`;
-  if (!test.within_limit) return `${limit} The observations do not agree with each other as well as the standard errors say they should. There may be a mistake in an observation, or the standard errors may be too small.`;
-  if (freedom === 3 && sigma0 < LOW_SIGMA0) return `${limit} σ₀ is below ${LOW_SIGMA0}, so the standard errors that you entered may be too large.`;
-  return `${limit} The observations agree with the standard errors.`;
-}
-
-// ---------------------------------------------------------------- Plan
-
-function plan(traverse, result) {
-  const { drawing, caption } = drawPlan(traverse, result, window.innerWidth < 560);
-  return h("figure", {}, h("h3", {}, "Plan"), drawing, h("figcaption", {}, caption));
-}
-
-// ---------------------------------------------------------------- Bowditch
-
-function bowditchTables(t, b) {
-  const leg = (l) => `${l.from} to ${l.to}`;
-  const total = (key) => b.legs.reduce((sum, l) => sum + l[key], 0);
-  return h("div", {},
-    h("h3", {}, "Bowditch adjustment"),
-    table("Angles and bearings",
-      [["Station", "text"], ["Angle from and to", "text"], ["Observed angle", "number"], ["Correction (″)", "number"], ["Corrected angle", "number"], ["Bearing to the forward station", "number"]],
-      b.angles.map((a) => [a.at, `${a.back} to ${a.forward}`, a.observed_dms, seconds(a.correction_sec), a.corrected_dms, a.forward_bearing_dms])),
-    h("p", {}, `The bearing from ${t.start.id} to ${t.start_ref.id} is ${b.start_reference_bearing_dms}. With the observed angles, the final bearing from ${t.end.id} to ${t.end_ref.id} is ${b.computed_final_bearing_dms}. From the coordinates it is ${b.known_final_bearing_dms}. The angular misclosure is the difference: ${seconds(b.angular_misclosure_sec)}″.`),
-    table("Coordinate differences and corrections",
-      [["Leg", "text"], ["Bearing", "number"], ["Distance (m)", "number"], ["ΔE (m)", "number"], ["ΔN (m)", "number"], ["δE (m)", "number"], ["δN (m)", "number"], ["Adjusted ΔE (m)", "number"], ["Adjusted ΔN (m)", "number"]],
-      b.legs.map((l) => [leg(l), l.bearing_dms, metres(l.distance_m), metres(l.delta_e_m), metres(l.delta_n_m), metres(l.correction_e_m), metres(l.correction_n_m), metres(l.adjusted_delta_e_m), metres(l.adjusted_delta_n_m)]),
-      ["Total", "", metres(b.total_length_m), metres(b.sum_delta_e_m), metres(b.sum_delta_n_m), ...["correction_e_m", "correction_n_m", "adjusted_delta_e_m", "adjusted_delta_n_m"].map((k) => metres(total(k)))]),
-    h("p", {}, `Misclosure in E: ${metres(b.misclosure_e_m)} m. Misclosure in N: ${metres(b.misclosure_n_m)} m.`),
-    table("Bowditch coordinates",
-      [["Station", "text"], ["E (m)", "number"], ["N (m)", "number"], ["Type", "text"]],
-      [[t.start.id, metres(t.start.e), metres(t.start.n), "Known"],
-        ...b.legs.map((l, i) => [l.to, metres(l.e_m), metres(l.n_m), i === b.legs.length - 1 ? "Known" : "Adjusted"])]),
-    meaning("Each leg takes a share of the misclosure. A longer leg takes a larger share. The last line agrees with the known end point, so the adjustment is complete. The method makes the traverse fit. It does not show which observation is wrong."));
-}
-
-// ---------------------------------------------------------------- Least squares
-
-function leastSquaresTable(ls) {
-  return h("div", {},
-    h("h3", {}, "Least squares adjustment"),
-    table("Least squares coordinates and standard errors",
-      [["Station", "text"], ["E (m)", "number"], ["N (m)", "number"], ["Standard error E (mm)", "number"], ["Standard error N (mm)", "number"], ["Ellipse long half-axis (mm)", "number"], ["Ellipse short half-axis (mm)", "number"], ["Bearing of the long axis (°)", "number"]],
-      ls.stations.map((s) => [s.id, metres(s.e_m), metres(s.n_m), mm(s.scaled.se_e_mm), mm(s.scaled.se_n_mm), mm(s.scaled.semi_major_mm), mm(s.scaled.semi_minor_mm), fixed(s.ellipse_bearing_deg, 0)])),
-    meaning("A standard error shows how uncertain a coordinate is. The ellipse shows the uncertainty in every direction. It is widest along its long axis. The true position is inside the standard ellipse about 39 times in 100, so the ellipse is not a limit. These values are scaled by σ₀. With only 3 degrees of freedom, σ₀ is itself uncertain. The known points are treated as having no error."));
-}
-
-const angleName = (a) => `Angle at ${a.at} (${a.back} to ${a.forward})`;
-const distanceName = (d) => `Distance ${d.from} to ${d.to}`;
-
-function residualTable(ls) {
-  const last = (row) => [
-    fixed(row.redundancy, 2),
-    row.standardised_residual === null ? "–" : fixed(row.standardised_residual, 2),
-    row.standardised_residual === null ? "No check" : row.flagged ? h("strong", { class: "flag" }, "⚑ Check") : "OK",
-  ];
-  const rows = [
-    ...ls.angles.map((a) => [angleName(a), a.observed_dms, a.adjusted_dms, `${seconds(a.residual_sec)}″`, `${fixed(a.sigma_sec, 1)}″`, ...last(a)]),
-    ...ls.distances.map((d) => [distanceName(d), `${metres(d.observed_m)} m`, `${metres(d.adjusted_m)} m`, `${mm(d.residual_mm)} mm`, `${mm(d.sigma_mm)} mm`, ...last(d)]),
-  ];
-  const likely = ls.most_likely_error;
-  const name = likely && (likely.kind === "angle"
-    ? angleName(ls.angles[likely.index]) : distanceName(ls.distances[likely.index]));
-  return h("div", {},
-    table("Residuals",
-      [["Observation", "text"], ["Observed", "number"], ["Adjusted", "number"], ["Residual", "number"], ["Standard error", "number"], ["Redundancy", "number"], ["Standardised residual", "number"], ["Result", "text"]],
-      rows),
-    likely ? h("p", { class: "notice bad" }, h("strong", {}, "Possible mistake. "), `The largest standardised residual is: ${name}. Check your notes and measure this observation again first. One mistake can make several residuals large, so the other flagged observations may be correct.`) : null,
-    meaning(`The residual is the change that least squares made to the observation. A standardised residual of more than ${ls.residual_limit} is flagged.`, " Redundancy is from 0 to 1. It shows how well the other observations check this one. When it is near 0, a mistake in that observation can stay hidden."
-      + (likely ? "" : " No observation is flagged. A traverse has only 3 extra observations, so a small mistake is still possible.")));
-}
-
-function comparisonTable(rows) {
-  const largest = Math.max(...rows.map((r) => r.distance_mm));
-  return h("div", {},
-    h("h3", {}, "Comparison of the two methods"),
-    table("Bowditch and least squares coordinates",
-      [["Station", "text"], ["Bowditch E (m)", "number"], ["Bowditch N (m)", "number"], ["Least squares E (m)", "number"], ["Least squares N (m)", "number"], ["Difference in E (mm)", "number"], ["Difference in N (mm)", "number"]],
-      rows.map((r) => [r.id, metres(r.bowditch_e_m), metres(r.bowditch_n_m), metres(r.least_squares_e_m), metres(r.least_squares_n_m), mm(r.difference_e_mm), mm(r.difference_n_mm)])),
-    meaning(`The difference is least squares minus Bowditch. The two positions of a station differ by ${mm(largest)} mm or less. Bowditch shares the errors by a simple rule. Least squares uses the standard error of each observation, and it also shows the quality of the result. When the observations are good, the two methods give similar coordinates.`));
-}
+/** Every part is open on paper. The parts that were closed are closed again after it. */
+let opened = [];
+addEventListener("beforeprint", () => {
+  opened = [...document.querySelectorAll("main details:not([open])")];
+  for (const d of opened) d.open = true;
+});
+addEventListener("afterprint", () => { for (const d of opened) d.open = false; });

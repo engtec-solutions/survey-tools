@@ -89,7 +89,7 @@ export async function launch(chrome) {
   };
 }
 
-const KEYS = { Enter: 13, Tab: 9, Escape: 27, Delete: 46, Backspace: 8, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, F2: 113 };
+const KEYS = { Enter: 13, Space: 32, Tab: 9, Escape: 27, Delete: 46, Backspace: 8, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, F2: 113 };
 
 async function newPage(send, listeners, sessionId, size, close, allowClipboard) {
   const errors = [];
@@ -102,6 +102,18 @@ async function newPage(send, listeners, sessionId, size, close, allowClipboard) 
   const page = {
     errors, send, close,
     resize: (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }),
+    /** A phone or a tablet: the screen is touched, and there is no mouse. */
+    async touch(width, height) {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+    },
+    async tap(x, y) {
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    },
+    listen: (method, action) => listeners.push((m) => { if (m.sessionId === sessionId && m.method === method) action(m.params); }),
+    /** Runs the code in each new page before its own scripts. */
+    before: (code) => send("Page.addScriptToEvaluateOnNewDocument", { source: code }),
     async evaluate(code) {
       const { result, exceptionDetails } = await send("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true });
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
@@ -148,8 +160,10 @@ async function newPage(send, listeners, sessionId, size, close, allowClipboard) 
       const key = parts.pop();
       const modifiers = (parts.includes("Ctrl") ? 2 : 0) + (parts.includes("Shift") ? 8 : 0);
       const code = KEYS[key] ?? key.toUpperCase().charCodeAt(0);
-      const common = { key, code: KEYS[key] ? key : `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers };
-      await send("Input.dispatchKeyEvent", { type: KEYS[key] ? "rawKeyDown" : "keyDown", ...common });
+      const common = { key: key === "Space" ? " " : key, code: KEYS[key] ? key : `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers };
+      // A link or a button is pressed by the character of the key.
+      const text = { Enter: "\r", Space: " " }[key];
+      await send("Input.dispatchKeyEvent", { type: KEYS[key] && !text ? "rawKeyDown" : "keyDown", text, ...common });
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...common });
     },
     paste: (text) => page.evaluate(`(() => { const data = new DataTransfer(); data.setData("text/plain", ${JSON.stringify(text)});

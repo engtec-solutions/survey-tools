@@ -14,13 +14,13 @@ import { asset, menu, say } from "../shell.js";
 import { splitter } from "../splitter.js";
 import { keepLayout, loadLayout } from "../store.js";
 import {
-  addPoint, columnCount, coordinates, count, decode, exportList, hasTitles, isInOtherGrid, ORDERS, readList, removePoint, titles,
+  addPoint, coordinates, count, decode, hasTitles, isInOtherGrid, ORDERS, readList, removePoint, titles,
 } from "./list.js";
 import { ART, model, sideChoice } from "./plan.js";
 import { report } from "./report.js";
-import { convertedTab, longTable, results, route } from "./results.js";
+import { convertedTab, describe, exportFile, longTable, results, route } from "./results.js";
 import {
-  blank, clearBlock, copyBlock, evaluate, fromFile, get, insertRow, isBlank, NAMES, pasteBlock, removeRow, set, systemName, tidy, toFile,
+  blank, clearBlock, copyBlock, evaluate, fromFile, get, insertRow, isBlank, NAMES, near, pasteBlock, place, readFile, removeRow, set, systemName, tidy, toFile,
 } from "./state.js";
 import * as store from "./store.js";
 
@@ -173,7 +173,7 @@ export async function mountTransformation(container, tool) {
       say("This browser cannot keep all of your points. Export them before you close the page.");
     }
     outcome = evaluate(state, fitGrid);
-    for (const p of outcome.problems) p.place = p.path ? place(p.path) : "";
+    for (const p of outcome.problems) p.place = p.path ? place(state, p.path) : "";
     converted = outcome.status === "done" && state.list ? convertPoints(outcome.file, coordinates(state.list)) : null;
     view = outcome.status === "done" ? results(outcome, state) : null;
     if (view) view.tabs.push(convertedTab(state, converted));
@@ -281,18 +281,6 @@ export async function mountTransformation(container, tool) {
     source.scrollTop = 0;
   }
 
-  /** Where a cell is, in words. */
-  function place(path) {
-    const [group, index, column] = path.split(".");
-    const state = states.value;
-    if (group === "common") {
-      const point = state.common[index].id.trim() || `point ${Number(index) + 1}`;
-      if (column === "id") return `Name of point ${Number(index) + 1}`;
-      return `${FIELDS[column]} of ${point}, ${systemName(state, column.endsWith("a") ? 0 : 1)}`;
-    }
-    return { systems: "Name of the second grid", scale: "Scale factor", tolerance: "Limit for the residuals" }[group];
-  }
-
   /** Marks the cell and its row. With `focus`, the cursor goes there too. */
   function select(path, focus) {
     const input = container.querySelector(`[data-path="${path}"]`);
@@ -343,35 +331,21 @@ export async function mountTransformation(container, tool) {
   function exportPoints() {
     leave();
     if (!converted) return;
-    const state = states.value;
-    const [, to] = route(state);
-    const text = exportList(state.list, converted, to, { decimals: Number(state.decimals), output: state.output });
-    const base = state.list.name?.replace(/\.[^.]*$/, "") || state.name;
-    download(`${fileName(base, "points")}-${fileName(to, "converted")}.csv`, "text/csv;charset=utf-8", text);
+    const { name: title, text } = exportFile(states.value, converted);
+    download(title, "text/csv;charset=utf-8", text);
   }
 
-  /** Where the list should be, so that its columns can be found. */
-  function near() {
-    const [e, n] = states.value.direction === "a_to_b" ? ["ea", "na"] : ["eb", "nb"];
-    const row = states.value.common.map((r) => ({ e: Number(r[e]), n: Number(r[n]) })).find((p) => p.e && p.n);
-    return row ?? null;
-  }
   function openList(text, title) {
-    const list = readList(text, title, near());
+    const list = readList(text, title, near(states.value));
     if (!list) return say(`${title ?? "The text"} has no coordinates that can be read.`);
     replace({ ...states.value, list }, `${grouped(count(list))} ${count(list) === 1 ? "point" : "points"} from ${title ?? "the clipboard"}.`);
     if (view) pane.open("converted");
     return undefined;
   }
-  /** Opens a transformation. The points to convert stay, so that it can be used for them. */
   function openTransformation(text, title) {
-    let data = null;
-    try {
-      data = JSON.parse(text);
-    } catch { /* The next test says so. */ }
-    const problem = data ? (fitGrid(data).errors ?? []).find((e) => e.kind === "file") : { message: "It is not a transformation file." };
-    if (problem) return say(`${title} was not opened. ${problem.message}`);
-    return replace({ ...fromFile(data), list: states.value.list }, `${title} is open.`);
+    const { state, message: problem } = readFile(text, fitGrid, states.value.list);
+    if (problem) return say(`${title} was not opened. ${problem}`);
+    return replace(state, `${title} is open.`);
   }
   async function openFile(chosen) {
     const text = decode(await chosen.arrayBuffer());
@@ -519,14 +493,7 @@ export async function mountTransformation(container, tool) {
     printed.replaceChildren(...(view ? report({ state: states.value, outcome, view, plan, converted, logo: asset("img/engtec-logo-navy.svg") }) : []));
   });
 
-  reportData(() => {
-    const state = states.value;
-    const { file: data, problems } = toFile(state);
-    const { list } = state;
-    // The form of the list, but not its rows.
-    const facts = list ? [["Points to convert", `${count(list)}, columns ${list.id + 1}, ${list.e + 1}, ${list.n + 1} of ${columnCount(list)}, first in row ${list.first + 1}, separator ${JSON.stringify(list.delimiter)}, ${state.output === "add" ? "new columns" : "in place"}, ${state.decimals} decimals`]] : [];
-    return { file: data, facts, unread: problems.filter((p) => !p.missing).map((p) => [p.path, get(state, p.path)]) };
-  });
+  reportData(() => describe(states.value));
 
   // ---------------------------------------------------------------- Start
 
