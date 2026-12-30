@@ -39,7 +39,7 @@ body {
 .site-header h1 { margin: 1.25rem 0 .25rem; font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.2; }
 .site-header p { margin: 0; }
 .site-footer { margin-top: 3rem; background: var(--navy); color: #fff; }
-.site-footer a { color: inherit; }
+.site-footer a, .site-header a { color: inherit; }
 
 /* Text */
 h2 { margin: 2.5rem 0 .5rem; color: var(--navy); font-size: 1.4rem; line-height: 1.3; }

@@ -1,0 +1,9 @@
+{
+  "name": "Engtec Survey Tools",
+  "short_name": "Survey Tools",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0a2357",
+  "icons": [{ "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

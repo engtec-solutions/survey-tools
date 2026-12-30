@@ -58,6 +58,17 @@ jobs:
       - name: Build the site
         run: ./build.sh
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Scenarios of the tools
+        run: npm test
+
+      # Chrome is already on the runner.
+      - name: Scenarios in the browser
+        run: npm run test:browser
+
       - name: Keep the site for the deploy
         if: ${{ inputs.upload-site }}
         uses: actions/upload-pages-artifact@v5

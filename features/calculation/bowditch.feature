@@ -1,7 +1,7 @@
 Feature: Bowditch adjustment
-  As a learner
+  As a surveyor
   I want to see every step of a Bowditch adjustment
-  So that I can check my own calculation
+  So that I can check the result
 
   # The true positions are A (1000, 1000), B (1100, 1000) and C (1100, 1100).
   # Every angle is 10" too large. Leg A-B is 10 mm too long and leg B-C is 20 mm too long.

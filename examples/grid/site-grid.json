@@ -1,0 +1,13 @@
+{
+  "name": "Warehouse site grid",
+  "systems": ["National grid", "Site grid"],
+  "common_points": [
+    {"id": "STN1", "a": {"e": 463192.818, "n": 318401.941}, "b": {"e": 978.412, "n": 1985.307}, "use": true},
+    {"id": "STN2", "a": {"e": 463332.654, "n": 318339.285}, "b": {"e": 1131.685, "n": 1982.946}, "use": true},
+    {"id": "STN3", "a": {"e": 463372.719, "n": 318426.095}, "b": {"e": 1134.22, "n": 2078.553}, "use": true},
+    {"id": "STN4", "a": {"e": 463229.242, "n": 318490.531}, "b": {"e": 976.904, "n": 2081.118}, "use": true}
+  ],
+  "scale": {"mode": "computed"},
+  "tolerance_mm": 10,
+  "direction": "a_to_b"
+}

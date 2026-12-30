@@ -1,8 +1,8 @@
 // Connects the form, the calculator (WebAssembly) and the results.
 
-import init, { adjust_traverse as adjustTraverse } from "../pkg/traverse_wasm.js";
-import { toCsv } from "./csv.js";
-import { download, fileName } from "./dom.js";
+import init, { adjust_traverse as adjustTraverse } from "../../pkg/traverse_wasm.js";
+import * as csv from "../../js/csv.js";
+import { download, fileName } from "../../js/dom.js";
 import * as form from "./form.js";
 import { show } from "./results.js";
 
@@ -12,6 +12,15 @@ const calculate = (traverse) => JSON.parse(adjustTraverse(traverse));
 
 function say(text) {
   $("status").textContent = text;
+}
+
+function resultsCsv(traverse, result) {
+  const { bowditch, least_squares: ls } = result;
+  return csv.toCsv([
+    ...csv.inputLines(traverse, result), ...csv.standardErrorLines(traverse),
+    ...csv.misclosureLines(bowditch), ...csv.varianceLines(ls),
+    ...csv.bowditchLines(bowditch), ...csv.leastSquaresLines(ls), ...csv.comparisonLines(result.comparison),
+  ]);
 }
 
 /** Marks the results as old, so that nobody uses them with the new input. */
@@ -43,7 +52,7 @@ function submit(event) {
   results.classList.remove("stale");
   show(results, traverse, result);
   $("csv").addEventListener("click", () =>
-    download(`${fileName(traverse.name)}-results.csv`, "text/csv;charset=utf-8", toCsv(traverse, result)));
+    download(`${fileName(traverse.name)}-results.csv`, "text/csv;charset=utf-8", resultsCsv(traverse, result)));
   $("print").addEventListener("click", () => window.print());
   $("h-results").focus();
 }
@@ -93,13 +102,13 @@ async function start() {
   });
   for (const button of document.querySelectorAll("[data-example]")) {
     button.addEventListener("click", async () => {
-      const response = await fetch(`examples/${button.dataset.example}.json`);
+      const response = await fetch(`../examples/${button.dataset.example}.json`);
       if (response.ok) open(await response.text(), "The example");
       else say("The example did not load. Check your connection.");
     });
   }
   document.documentElement.dataset.ready = "true";
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
 }
 
 start();

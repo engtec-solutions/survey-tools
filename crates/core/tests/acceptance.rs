@@ -1,4 +1,4 @@
-//! Runs the user stories in `features/`. Each step works on the JSON input and the JSON result,
+//! Runs the user stories in `features/calculation/`. Each step works on the JSON input and the JSON result,
 //! which is what the web page and the command line tool use.
 
 use std::path::{Path, PathBuf};
@@ -127,6 +127,16 @@ fn observations(w: &mut Calculator, step: &Step) {
 #[given(expr = "the standard errors are {float} seconds, {float} mm and {float} ppm")]
 fn standard_errors(w: &mut Calculator, angle_sec: f64, dist_mm: f64, dist_ppm: f64) {
     w.input["sigma"] = json!({"angle_sec": angle_sec, "dist_mm": dist_mm, "dist_ppm": dist_ppm});
+}
+
+#[given(expr = "the probability of error of the chi-squared test is {float}%")]
+fn chi_squared_percent(w: &mut Calculator, percent: f64) {
+    w.input["chi_squared_percent"] = json!(percent);
+}
+
+#[given(expr = "the residual limit is {float}")]
+fn residual_limit(w: &mut Calculator, limit: f64) {
+    w.input["residual_limit"] = json!(limit);
 }
 
 #[given(expr = "the allowable misclosure factor is {float} seconds")]
@@ -454,9 +464,23 @@ fn variance_factor(w: &mut Calculator, want: f64) {
     close(w.number("/least_squares/variance_factor"), want, 0.00005);
 }
 
-#[then(expr = "the variance factor is more than {float}")]
-fn variance_factor_more(w: &mut Calculator, limit: f64) {
-    assert!(w.number("/least_squares/variance_factor") > limit);
+#[then(expr = "the limit of the variance factor is {float} and the limit of sigma0 is {float}")]
+fn variance_factor_limits(w: &mut Calculator, factor: f64, sigma0: f64) {
+    let test = "/least_squares/chi_squared_test";
+    close(
+        w.number(&format!("{test}/variance_factor_limit")),
+        factor,
+        0.0005,
+    );
+    close(w.number(&format!("{test}/sigma0_limit")), sigma0, 0.005);
+}
+
+#[then(regex = r"^the chi-squared test is (passed|failed)$")]
+fn chi_squared_test(w: &mut Calculator, verdict: String) {
+    assert_eq!(
+        *w.value("/least_squares/chi_squared_test/within_limit"),
+        verdict == "passed"
+    );
 }
 
 fn standard_errors_of(w: &Calculator, which: &str, at: &str, e: f64, n: f64) {
@@ -609,6 +633,6 @@ fn refused(w: &mut Calculator, field: String, want: String) {
 async fn main() {
     Calculator::cucumber()
         .fail_on_skipped()
-        .run_and_exit(root().join("features"))
+        .run_and_exit(root().join("features/calculation"))
         .await;
 }

@@ -1,129 +1,333 @@
-// The plan of the traverse, drawn to scale, with enlarged error ellipses.
+// Draws the plan. The model comes from plan-model.js. One pixel is one unit of the drawing.
 
-import { fixed, grouped, svg } from "./dom.js";
+import { decimals } from "./format.js";
+import { fixed, grouped, h, svg } from "./dom.js";
+import { enlargement, legend, nextStep, roundDown } from "./plan-model.js";
 
-const WIDE = { width: 760, margin: 90, ellipse: 30, reference: 48 };
-const NARROW = { width: 380, margin: 62, ellipse: 18, reference: 30 };
+const EMPTY = { stations: [], references: [], others: [], flaggedLeg: null, misclosure: 0 };
 
-/** The largest of 1, 2, 5, 10, 20, 50 ... that is not more than the value. */
-export function roundDown(value) {
-  const power = 10 ** Math.floor(Math.log10(value));
-  const step = [5, 2, 1].find((s) => s * power <= value * (1 + 1e-9)) ?? 1;
-  return step * power;
+/** The view that shows every station, and the reference points if they are not far away. */
+export function fitView(plan, width, height, pad = 64) {
+  const points = [...plan.stations, ...(plan.others ?? [])];
+  if (points.length === 0) return { e: 0, n: 0, scale: 1 };
+  const box = (list) => {
+    const [e, n] = [list.map((p) => p.e), list.map((p) => p.n)];
+    return [Math.min(...e), Math.max(...e), Math.min(...n), Math.max(...n)];
+  };
+  const size = ([a, b, c, d]) => Math.max((b - a) / (width - 2 * pad), (d - c) / (height - 2 * pad), 1e-6);
+  let bounds = box(points);
+  const all = box([...points, ...plan.references]);
+  if (points.length === 1 || size(all) < size(bounds) * 1.45) bounds = all;
+  const across = points.length === 1 && plan.references.length === 0 ? 0.1 : size(bounds);
+  return { e: (bounds[0] + bounds[1]) / 2, n: (bounds[2] + bounds[3]) / 2, scale: Math.min(1 / across, 1e5) };
 }
 
-/** Gives the drawing and a caption that explains it. A narrow drawing is for a phone. */
-export function drawPlan(traverse, result, narrow) {
-  const { width, margin, ellipse, reference } = narrow ? NARROW : WIDE;
-  const ls = result.least_squares.status === "ok" ? result.least_squares : null;
-  const points = [{ id: traverse.start.id, e: traverse.start.e, n: traverse.start.n, known: true }];
-  result.bowditch.legs.forEach((leg, i) => {
-    const s = ls?.stations[i];
-    points.push(s ? { id: s.id, e: s.e_m, n: s.n_m, ellipse: s } : { id: leg.to, e: leg.e_m, n: leg.n_m });
-  });
-  Object.assign(points.at(-1), { e: traverse.end.e, n: traverse.end.n, known: true });
+export function draw(plan, view, { width, height, enlarge, misclosure = true, ellipses = true, active = null }) {
+  const x = (e) => width / 2 + (e - view.e) * view.scale;
+  const y = (n) => height / 2 - (n - view.n) * view.scale;
+  const parts = [sheet(view, width, height, x, y)];
+  const points = plan.stations.map((s) => ({ ...s, x: x(s.e), y: y(s.n) }));
+  const others = (plan.others ?? []).map((s) => ({ ...s, x: x(s.e), y: y(s.n) }));
 
-  const range = (key) => {
-    const all = points.map((p) => p[key]);
-    return [Math.min(...all), Math.max(...all)];
-  };
-  const [[minE, maxE], [minN, maxN]] = [range("e"), range("n")];
-  const [spanE, spanN] = [maxE - minE, maxN - minN];
-  const inner = width - 2 * margin;
-  const height = Math.min(620, Math.max(width * 0.42, (spanN / Math.max(spanE, 1e-9)) * inner + 2 * margin));
-  const scale = Math.min(inner / Math.max(spanE, 1e-9), (height - 2 * margin) / Math.max(spanN, 1e-9));
-  const place = (p) => [
-    width / 2 + (p.e - (minE + maxE) / 2) * scale,
-    height / 2 - (p.n - (minN + maxN) / 2) * scale,
-  ];
-  for (const p of points) [p.x, p.y] = place(p);
-
-  const drawing = svg("svg", {
-    viewBox: `0 0 ${width} ${Math.round(height)}`, class: "plan", role: "img",
-    "aria-label": `Plan of the traverse through stations ${points.map((p) => p.id).join(", ")}. North is at the top.`,
-  });
-  const loop = result.kind === "loop";
-
-  // Lines to the reference points show the direction only.
-  const references = [[points[0], traverse.start_ref]];
-  const [a, b] = [traverse.start_ref, traverse.end_ref];
-  if (!loop || a.e !== b.e || a.n !== b.n) references.push([points.at(-1), traverse.end_ref]);
-  for (const [from, to] of references) {
-    const length = Math.hypot(to.e - from.e, to.n - from.n);
-    const [ux, uy] = [(to.e - from.e) / length, (from.n - to.n) / length];
-    from.away = [ux, uy];
-    const [x, y] = [from.x + ux * reference, from.y + uy * reference];
-    drawing.append(
-      svg("line", { x1: from.x, y1: from.y, x2: x, y2: y, class: "reference" }),
-      label(`to ${to.id}`, x + ux * 8, y + uy * 12, ux, "reference-label", width));
+  const taken = [];
+  const aways = new Map();
+  for (const r of plan.references) {
+    const from = [...points, ...others].find((p) => p.row === r.from.row);
+    const d = Math.hypot(r.e - r.from.e, r.n - r.from.n);
+    if (!from || !(d > 0)) continue;
+    const [ux, uy] = [(r.e - r.from.e) / d, (r.from.n - r.n) / d];
+    aways.set(from.row, [ux, uy]);
+    // A far point is drawn as a direction, so that the drawing has no huge numbers in it.
+    const length = Math.min(d * view.scale, 2 * (width + height));
+    const [tx, ty] = [from.x + ux * length, from.y + uy * length];
+    const inside = tx > 12 && tx < width - 12 && ty > 24 && ty < height - 12;
+    parts.push(svg("line", { x1: from.x, y1: from.y, x2: tx, y2: ty, class: "p-reference" }));
+    if (inside) {
+      parts.push(svg("path", { d: triangle(tx, ty), class: "p-reference-point" }));
+      taken.push({ text: r.id, x: tx + ux * 18, y: ty + uy * 18, side: ux, name: "p-quiet" });
+    } else {
+      const reach = Math.min(74, length * 0.5);
+      taken.push({ text: `to ${r.id}`, x: from.x + ux * reach + uy * 6, y: from.y + uy * reach - 8, side: ux || 1, name: "p-quiet" });
+    }
   }
-  drawing.append(svg("polyline", { points: points.map((p) => `${p.x},${p.y}`).join(" "), class: "legs" }));
 
-  const largest = ls ? Math.max(0, ...ls.stations.map((s) => s.scaled.semi_major_mm)) / 1000 : 0;
-  const enlarge = largest > 1e-6 ? roundDown(ellipse / (largest * scale)) : 0;
-  if (enlarge > 0) {
+  const raw = points.map((p) => (p.off ? [p.x + p.off.e * enlarge * view.scale, p.y - p.off.n * enlarge * view.scale] : null));
+  const showRaw = misclosure && plan.adjusted && enlarge > 0;
+  if (showRaw) parts.push(svg("polyline", { points: raw.join(" "), class: "p-raw" }));
+  parts.push(svg("polyline", { points: points.map((p) => `${p.x},${p.y}`).join(" "), class: plan.adjusted ? "p-legs" : "p-legs p-entry" }));
+  if (plan.flaggedLeg !== null) {
+    const [from, to] = points.slice(plan.flaggedLeg);
+    parts.push(svg("line", { x1: from.x, y1: from.y, x2: to.x, y2: to.y, class: "p-flagged" }));
+  }
+
+  if (ellipses && enlarge > 0) {
     for (const p of points.filter((q) => q.ellipse)) {
-      const size = (mm) => (mm / 1000) * scale * enlarge;
-      drawing.append(svg("ellipse", {
-        cx: p.x, cy: p.y, class: "ellipse",
-        rx: size(p.ellipse.scaled.semi_minor_mm), ry: size(p.ellipse.scaled.semi_major_mm),
-        transform: `rotate(${p.ellipse.ellipse_bearing_deg} ${p.x} ${p.y})`,
+      const size = (m) => m * enlarge * view.scale;
+      parts.push(svg("ellipse", {
+        cx: p.x, cy: p.y, rx: size(p.ellipse.b), ry: size(p.ellipse.a), class: "p-ellipse",
+        transform: `rotate(${p.ellipse.bearing} ${p.x} ${p.y})`,
       }));
     }
   }
 
-  const drawn = loop ? points.slice(0, -1) : points;
-  drawn.forEach((p, i) => {
-    drawing.append(p.known
-      ? svg("path", { d: `M${p.x} ${p.y - 9}l8.5 14.5h-17z`, class: "known-point" })
-      : svg("circle", { cx: p.x, cy: p.y, r: 4.5, class: "station-point" }));
-    // The label goes on the side that is away from the lines at the station.
-    const near = [points[i + 1], i > 0 ? points[i - 1] : loop ? points.at(-2) : null].filter(Boolean);
-    const directions = near.map((q) => {
+  const drawn = plan.loop && plan.adjusted ? points.slice(0, -1) : points;
+  [...drawn, ...others].forEach((p, i) => {
+    const group = svg("g", { class: `p-station${p.row === active ? " p-active" : ""}${p.flagged ? " p-flag" : ""}`, "data-row": p.row },
+      svg("circle", { cx: p.x, cy: p.y, r: 13, class: "p-halo" }),
+      p.known ? svg("path", { d: triangle(p.x, p.y), class: "p-known" }) : svg("circle", { cx: p.x, cy: p.y, r: 4.5, class: "p-new" }));
+    parts.push(group);
+    // The label goes in the widest space between the lines at the station.
+    const near = i >= drawn.length ? [] : [points[i + 1], i > 0 ? points[i - 1] : plan.loop && plan.adjusted ? points.at(-2) : null];
+    const directions = near.filter(Boolean).map((q) => {
       const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
       return [(q.x - p.x) / d, (q.y - p.y) / d];
     });
-    if (p.away) directions.push(p.away);
-    let [x, y] = directions.reduce(([sx, sy], [dx, dy]) => [sx - dx, sy - dy], [0, 0]);
-    if (Math.hypot(x, y) < 0.2) [x, y] = [directions[0][1], -directions[0][0]];
-    const d = Math.hypot(x, y);
-    const gap = p.ellipse && enlarge > 0
-      ? 10 + (p.ellipse.scaled.semi_major_mm / 1000) * scale * enlarge : 18;
-    drawing.append(label(p.id, p.x + (x / d) * gap, p.y + (y / d) * gap, x / d, "station-label", width));
+    if (aways.has(p.row)) directions.push(aways.get(p.row));
+    const end = showRaw && i < drawn.length ? raw[i === 0 && plan.loop ? raw.length - 1 : i] : null;
+    const away = end ? Math.hypot(end[0] - p.x, end[1] - p.y) : 0;
+    if (away > 8) directions.push([(end[0] - p.x) / away, (end[1] - p.y) / away]);
+    const [dx, dy] = widestGap(directions);
+    const gap = p.ellipse && ellipses ? Math.max(17, p.ellipse.a * enlarge * view.scale + 11) : 19;
+    taken.push({ text: p.id, x: p.x + dx * gap, y: p.y + dy * gap, side: dx, name: "p-label", row: p.row, known: p.known });
   });
 
-  drawing.append(northArrow(width), scaleBar((width / 5) / scale, scale, height));
-  return { drawing, caption: caption(ls, enlarge) };
+  if (showRaw && plan.misclosure > 0) {
+    const [end, [rx, ry]] = [points.at(-1), raw.at(-1)];
+    parts.push(
+      svg("line", { x1: end.x, y1: end.y, x2: rx, y2: ry, class: "p-misclosure" }),
+      svg("circle", { cx: rx, cy: ry, r: 3.5, class: "p-misclosure-end" }));
+  }
+  // A label that would cover another one is left out. It appears when there is space, after a zoom.
+  const boxes = [];
+  const important = (l) => (l.row === active ? 0 : l.known ? 1 : 2);
+  for (const t of taken.filter((l) => l.text).sort((a, b) => important(a) - important(b))) {
+    const anchor = t.side > 0.35 ? "start" : t.side < -0.35 ? "end" : "middle";
+    const wide = t.text.length * 8; // An estimate is enough.
+    const left = t.x - { start: 0, middle: wide / 2, end: wide }[anchor];
+    if (boxes.some((b) => left < b.left + b.wide && b.left < left + wide && Math.abs(t.y - b.y) < 13)) continue;
+    boxes.push({ left, wide, y: t.y });
+    parts.push(svg("text", { x: t.x, y: t.y + 4.5, "text-anchor": anchor, class: t.name }, t.text));
+  }
+  parts.push(north(width), scaleBar(view.scale, height));
+  return parts;
 }
 
-function label(text, x, y, side, name, width) {
-  const anchor = side > 0.35 ? "start" : side < -0.35 ? "end" : "middle";
-  // Keep the text on the drawing. The length of the text is an estimate.
-  const length = text.length * 9;
-  const before = { start: 0, middle: length / 2, end: length }[anchor];
-  x = Math.max(before + 4, Math.min(width - 4 - (length - before), x));
-  return svg("text", { x, y: y + 5, "text-anchor": anchor, class: name }, text);
+/** The direction in the middle of the widest space between these directions. */
+function widestGap(directions) {
+  if (directions.length === 0) return [0, -1];
+  const angles = directions.map(([x, y]) => Math.atan2(y, x)).sort((a, b) => a - b);
+  const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + 2 * Math.PI) - a);
+  const widest = gaps.indexOf(Math.max(...gaps));
+  const middle = angles[widest] + gaps[widest] / 2;
+  return [Math.cos(middle), Math.sin(middle)];
 }
 
-function northArrow(width) {
-  return svg("g", { transform: `translate(${width - 24} 16)`, class: "north" },
-    svg("path", { d: "M0 0L7 24L0 18L-7 24Z" }),
-    svg("text", { x: 0, y: 42, "text-anchor": "middle" }, "N"));
+const triangle = (x, y) => `M${x} ${y - 9}l8.5 14.5h-17z`;
+
+/** The coordinate grid of a survey drawing: a cross at each intersection, with values at the edge. */
+function sheet(view, width, height, x, y) {
+  let step = roundDown(110 / view.scale);
+  if (step * view.scale < 80) step = nextStep(step, true);
+  const places = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  const values = (middle, half) => {
+    const list = [];
+    for (let k = Math.ceil((middle - half) / step); k * step <= middle + half; k += 1) list.push(k * step);
+    return list;
+  };
+  const eastings = values(view.e, width / 2 / view.scale);
+  const northings = values(view.n, height / 2 / view.scale);
+  let crosses = "";
+  for (const e of eastings) for (const n of northings) if (y(n) > 28 && (x(e) > 74 || width < 300)) crosses += `M${x(e) - 4} ${y(n)}h8M${x(e)} ${y(n) - 4}v8`;
+  return svg("g", { class: "p-sheet" },
+    svg("path", { d: crosses }),
+    svg("path", { d: eastings.map((e) => `M${x(e)} 0v6`).join("") + northings.filter((n) => y(n) > 28).map((n) => `M0 ${y(n)}h6`).join("") }),
+    eastings.filter((e) => x(e) > 70 && x(e) < width - 60).map((e) =>
+      svg("text", { x: x(e), y: 18, "text-anchor": "middle" }, `${decimals(e, places)} E`)),
+    northings.filter((n) => y(n) > 34 && y(n) < height - 48).map((n) =>
+      svg("text", { x: 10, y: y(n) + 4 }, `${decimals(n, places)} N`)));
 }
 
-function scaleBar(longest, scale, height) {
-  const metres = roundDown(longest);
+function north(width) {
+  return svg("g", { transform: `translate(${width - 26} 14)`, class: "p-north" },
+    svg("path", { d: "M0 0L7 24L0 18L-7 24Z" }), svg("text", { x: 0, y: 38, "text-anchor": "middle" }, "N"));
+}
+
+function scaleBar(scale, height) {
+  const metres = roundDown(150 / scale);
   const length = metres * scale;
-  return svg("g", { transform: `translate(24 ${height - 22})`, class: "scale-bar" },
+  return svg("g", { transform: `translate(14 ${height - 16})`, class: "p-scale" },
     svg("path", { d: `M0 -6V0H${length}V-6` }),
-    svg("text", { x: length + 8, y: 2 }, `${metres >= 1 ? grouped(metres) : fixed(metres, 3)} m`));
+    svg("text", { x: length + 7, y: 1 }, `${metres >= 1 ? grouped(metres) : fixed(metres, Math.max(0, Math.ceil(-Math.log10(metres))))} m`));
 }
 
-function caption(ls, enlarge) {
-  const symbols = "Triangles are known points. Circles are the stations that were adjusted. Dashed lines show the direction to the reference points, not the distance.";
-  if (!ls) return `${symbols} The positions are from the Bowditch method.`;
-  const positions = `${symbols} The positions are from least squares.`;
-  if (enlarge === 0) return `${positions} The error ellipses are too small to draw.`;
-  if (enlarge < 1) return `${positions} The error ellipses are drawn at ${enlarge} of their true size.`;
-  return `${positions} The error ellipses are drawn ${grouped(enlarge)} times larger than the scale of the plan.`;
+// ---------------------------------------------------------------- The plan pane
+
+/** A plan that the user can move and zoom. `select` gets the row of a station that is clicked. */
+export function planPane({ logo, select }) {
+  const area = svg("svg", { class: "plan", role: "img", tabindex: "0", "aria-label": "Plan" });
+  const hint = h("p", { class: "plan-hint" }, "The plan starts with the start point and its reference.");
+  const readout = h("output", { class: "readout", "aria-hidden": "true" });
+  const size = h("span", { class: "plan-size" });
+  const times = h("span", { class: "plan-times" });
+  const button = (text, label, action, attributes) => {
+    const b = h("button", { type: "button", "aria-label": label, title: label, ...attributes }, text);
+    b.addEventListener("click", action);
+    return b;
+  };
+  const toggle = (text, key) => {
+    const b = button(text, `Show or hide: ${text.toLowerCase()}`, () => {
+      options[key] = !options[key];
+      b.setAttribute("aria-pressed", options[key]);
+      render();
+    }, { "aria-pressed": "true", class: "toggle" });
+    return b;
+  };
+  const options = { misclosure: true, ellipses: true };
+  const showMisclosure = toggle("Misclosure", "misclosure");
+  const showEllipses = toggle("Error ellipses", "ellipses");
+  const enlargeBar = h("span", { class: "enlarge" },
+    button("−", "Draw them smaller", () => step(false)), times, button("+", "Draw them larger", () => step(true)));
+  const footer = h("div", { class: "plan-foot" },
+    h("img", { src: logo, alt: "Engtec", width: 80, height: 16 }), size, h("span", { class: "grow" }), showMisclosure, showEllipses, enlargeBar);
+  const zoom = h("div", { class: "zoom" },
+    button("+", "Zoom in", () => zoomAt(1.4)), button("−", "Zoom out", () => zoomAt(1 / 1.4)),
+    button("Fit", "Show the whole traverse (F)", fit));
+  const element = h("div", { class: "plan-pane" }, h("div", { class: "plan-area" }, area, hint, zoom, readout), footer);
+
+  let plan = EMPTY;
+  let [width, height] = [800, 500];
+  let view = { e: 0, n: 0, scale: 1 };
+  let moved = false; // The user chose the view, so new values do not change it.
+  let factor = 0;
+  let chosen = null; // The enlargement that the user chose.
+  let active = null;
+
+  function render() {
+    area.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    const enlarge = chosen ?? factor;
+    area.replaceChildren(...(plan.stations.length + (plan.others?.length ?? 0) > 0
+      ? draw(plan, view, { width, height, enlarge, active, ...options }) : []));
+    area.setAttribute("aria-label", plan.stations.length > 0
+      ? `Plan of the traverse through ${plan.stations.map((s) => s.id).join(", ")}. North is at the top.` : "Plan: nothing to draw yet");
+    const text = legend(plan, enlarge);
+    size.textContent = text ? text.size : "";
+    times.textContent = text ? `drawn × ${text.times}` : "";
+    enlargeBar.hidden = !text || enlarge === 0;
+    showMisclosure.hidden = !text;
+    showEllipses.hidden = !text || !plan.stations.some((s) => s.ellipse);
+    hint.hidden = plan.stations.length > 0;
+    zoom.hidden = plan.stations.length === 0;
+  }
+  function fit() {
+    moved = false;
+    chosen = null;
+    view = fitView(plan, width, height);
+    factor = enlargement(plan, view.scale);
+    render();
+  }
+  function step(up) {
+    chosen = nextStep(chosen ?? factor, up);
+    render();
+  }
+  function zoomAt(by, px = width / 2, py = height / 2) {
+    const scale = Math.min(1e5, Math.max(1e-5, view.scale * by));
+    const [dx, dy] = [px - width / 2, height / 2 - py];
+    // The ground under the pointer stays under the pointer.
+    view = { e: view.e + dx / view.scale - dx / scale, n: view.n + dy / view.scale - dy / scale, scale };
+    moved = true;
+    render();
+  }
+  function pan(dx, dy) {
+    view = { ...view, e: view.e - dx / view.scale, n: view.n + dy / view.scale };
+    moved = true;
+    render();
+  }
+  const local = (event) => {
+    const box = area.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top];
+  };
+
+  area.addEventListener("wheel", (event) => {
+    if (plan.stations.length === 0) return;
+    event.preventDefault();
+    zoomAt(Math.exp(-Math.max(-200, Math.min(200, event.deltaY)) * 0.0016), ...local(event));
+  }, { passive: false });
+  const pointers = new Map();
+  let travel = 0;
+  area.addEventListener("pointerdown", (event) => {
+    area.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, local(event));
+    if (pointers.size === 1) travel = 0;
+  });
+  area.addEventListener("pointermove", (event) => {
+    const [px, py] = local(event);
+    if (plan.stations.length > 0) {
+      readout.textContent = `${decimals(view.e + (px - width / 2) / view.scale, 2)} E   ${decimals(view.n - (py - height / 2) / view.scale, 2)} N`;
+    }
+    const before = pointers.get(event.pointerId);
+    if (!before) return;
+    const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+    pointers.set(event.pointerId, [px, py]);
+    travel += Math.hypot(px - before[0], py - before[1]);
+    if (other) {
+      const ratio = Math.hypot(px - other[0], py - other[1]) / (Math.hypot(before[0] - other[0], before[1] - other[1]) || 1);
+      zoomAt(ratio, ...other);
+    } else if (travel > 3) {
+      pan(px - before[0], py - before[1]);
+    }
+  });
+  area.addEventListener("pointerup", (event) => {
+    pointers.delete(event.pointerId);
+    if (travel > 3) return;
+    const at = document.elementsFromPoint(event.clientX, event.clientY).map((e) => e.closest(".p-station")).find(Boolean);
+    if (at) select(Number(at.dataset.row));
+  });
+  area.addEventListener("pointercancel", (event) => pointers.delete(event.pointerId));
+  area.addEventListener("pointerleave", () => { readout.textContent = ""; });
+  area.addEventListener("dblclick", fit);
+  area.addEventListener("keydown", (event) => {
+    const action = {
+      "+": () => zoomAt(1.4), "=": () => zoomAt(1.4), "-": () => zoomAt(1 / 1.4), f: fit, F: fit,
+      ArrowLeft: () => pan(60, 0), ArrowRight: () => pan(-60, 0), ArrowUp: () => pan(0, 60), ArrowDown: () => pan(0, -60),
+    }[event.key];
+    if (!action || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    action();
+  });
+  new ResizeObserver(([entry]) => {
+    const { width: w, height: t } = entry.contentRect;
+    if (w < 1 || t < 1) return;
+    [width, height] = [Math.round(w), Math.round(t)];
+    if (moved) render();
+    else fit();
+  }).observe(area);
+
+  return {
+    element,
+    update(next) {
+      plan = next ?? EMPTY;
+      if (moved && plan.stations.length > 0) {
+        factor = enlargement(plan, fitView(plan, width, height).scale);
+        render();
+      } else fit();
+    },
+    highlight(row) {
+      if (row === active) return;
+      active = row;
+      for (const g of area.querySelectorAll(".p-station")) g.classList.toggle("p-active", Number(g.dataset.row) === row);
+    },
+    /** The next traverse is shown whole, for example when a file is opened. */
+    reset() { [moved, chosen] = [false, null]; },
+  };
+}
+
+/** A fixed drawing, for the printed report and the home page. */
+export function stillPlan(plan, width, height, pad) {
+  const view = fitView(plan, width, height, pad);
+  const enlarge = enlargement(plan, view.scale);
+  return {
+    enlarge,
+    element: svg("svg", { class: "plan", viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Plan of the traverse" },
+      draw(plan, view, { width, height, enlarge })),
+  };
 }

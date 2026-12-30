@@ -1,5 +1,5 @@
 Feature: Loop traverses and link traverses
-  As a learner
+  As a surveyor
   I want one calculator for both kinds of traverse
   So that I can use the same steps for each
 

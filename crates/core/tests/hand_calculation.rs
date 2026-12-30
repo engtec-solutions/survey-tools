@@ -141,3 +141,49 @@ fn least_squares_straight_line() {
         close("redundancy", a.test.redundancy, redundancy, 1e-6);
     }
 }
+
+/// A grid transformation with four common points, worked by hand.
+///
+/// ```text
+///             A              B
+/// P1       0,   0        100.000, 500.000
+/// P2     200,   0        100.000, 700.040
+/// P3     200, 100          0.000, 700.040
+/// P4       0, 100          0.000, 500.000
+///
+/// Centroids: A (100, 50), B (50, 600.020). About the centroids:
+///   A: (-100, -50) (100, -50) (100, 50) (-100, 50)     sum of squares 50 000
+///   B: (50, -100.02) (50, 100.02) (-50, 100.02) (-50, -100.02)
+///   sum (Ea Eb + Na Nb) = 0, because the terms are 1, -1, 1, -1 times 5000 - 5001 and so on:
+///     P1 -5000 + 5001 = 1,  P2 5000 - 5001 = -1,  P3 1,  P4 -1
+///   sum (Ea Nb - Na Eb): each term is 10 002 + 2500 = 12 502, so the sum is 50 008
+///   rotation = atan2(50 008, 0) = 90 degrees,  scale = 50 008 / 50 000 = 1.00016 = 160 ppm
+/// E' = 50 - 1.00016 (N - 50) = 100.008 - 1.00016 N
+/// N' = 600.020 + 1.00016 (E - 100) = 500.004 + 1.00016 E
+/// Residuals (computed - known), in mm:
+///   P1 (8, 4)  P2 (8, -4)  P3 (-8, -4)  P4 (-8, 4)      each 8.944 long
+/// ```
+#[test]
+fn a_grid_transformation_agrees_with_a_hand_calculation() {
+    let input = r#"{"common_points": [
+        {"id": "P1", "a": {"e": 0, "n": 0}, "b": {"e": 100, "n": 500}},
+        {"id": "P2", "a": {"e": 200, "n": 0}, "b": {"e": 100, "n": 700.04}},
+        {"id": "P3", "a": {"e": 200, "n": 100}, "b": {"e": 0, "n": 700.04}},
+        {"id": "P4", "a": {"e": 0, "n": 100}, "b": {"e": 0, "n": 500}}]}"#;
+    let t = traverse_core::grid::parse(input).unwrap();
+    let r = traverse_core::grid::compute(&t).unwrap();
+    let p = r.a_to_b.values;
+    close("rotation", p.rotation_deg, 90.0, 1e-9);
+    close("scale", p.scale_ppm, 160.0, 1e-6);
+    close("shift in E", p.shift_e_m, 100.008, 1e-9);
+    close("shift in N", p.shift_n_m, 500.004, 1e-9);
+    for (point, (e, n)) in
+        r.common_points
+            .iter()
+            .zip([(8.0, 4.0), (8.0, -4.0), (-8.0, -4.0), (-8.0, 4.0)])
+    {
+        close("residual in E", point.residual_e_mm, e, 1e-6);
+        close("residual in N", point.residual_n_mm, n, 1e-6);
+    }
+    close("RMS", r.rms_mm, 80.0_f64.sqrt(), 1e-6);
+}

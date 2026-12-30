@@ -1,11 +1,10 @@
 // Shows the result, with a short explanation of each part.
 
-import { fixed, grouped, h } from "./dom.js";
+import { fixed, grouped, h } from "../../js/dom.js";
 import { drawPlan } from "./plan.js";
 
-// The range that holds 95% of variance factors when the standard errors are right.
-// It comes from the chi-squared distribution with 3 degrees of freedom: 0.216 / 3 and 9.348 / 3.
-const FACTOR_RANGE = [0.07, 3.1];
+// Below this, with 3 degrees of freedom, the standard errors that were entered may be too large.
+const LOW_SIGMA0 = 0.6;
 
 const metres = (v) => fixed(v, 3);
 const seconds = (v) => fixed(v, 1);
@@ -52,7 +51,7 @@ function meaning(...text) {
 function reportHeader(traverse, result) {
   const date = new Date().toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
   return h("div", { class: "print-only report-header" },
-    h("img", { src: "img/engtec-logo-navy.svg", alt: "Engtec Solutions Ltd", width: 190, height: 38 }),
+    h("img", { src: "../img/engtec-logo-navy.svg", alt: "Engtec Solutions Ltd", width: 190, height: 38 }),
     h("h1", {}, "Traverse adjustment report"),
     h("p", {}, h("strong", {}, traverse.name || "Traverse without a name"),
       ` (${result.kind} traverse). Calculated on ${date}.`));
@@ -67,7 +66,7 @@ function inputTables(t, bowditch) {
       rows.map(([title, p]) => [title, p.id, metres(p.e), metres(p.n)])),
     table("Observations", [["Station", "text"], ["Angle from", "text"], ["Angle to", "text"], ["Observed angle", "number"], ["Distance to the next station (m)", "number"]],
       bowditch.angles.map((a, i) => [a.at, a.back, a.forward, a.observed_dms, t.legs[i] ? metres(t.legs[i].dist) : "–"])),
-    h("p", {}, `Standard errors: angle ${t.sigma.angle_sec}″, distance ${t.sigma.dist_mm} mm and ${t.sigma.dist_ppm} ppm. Allowable misclosure factor K: ${k}″.`),
+    h("p", {}, `Standard errors: angle ${t.sigma.angle_sec}″, distance ${t.sigma.dist_mm} mm and ${t.sigma.dist_ppm} ppm. Allowable misclosure factor K: ${k}″. Chi-squared test: ${t.chi_squared_percent ?? 5}% probability of error. Limit of a standardised residual: ${t.residual_limit ?? 4}.`),
   ];
 }
 
@@ -92,9 +91,9 @@ function summary(b, ls) {
     card("Accuracy ratio", b.accuracy_ratio === null ? "No misclosure" : `1 in ${grouped(b.accuracy_ratio)}`, null, ratioText(b)),
   ];
   if (ls.status === "ok") {
-    const { variance_factor: factor } = ls;
+    const { chi_squared_test: test } = ls;
     cards.push(
-      card("Variance factor", fixed(factor, 2), `σ₀ = ${fixed(ls.sigma0, 2)}`, factorText(factor), factor > FACTOR_RANGE[1]),
+      card("Variance factor", fixed(ls.variance_factor, 2), test.within_limit ? "Pass: within the limit" : "Fail: outside the limit", factorText(ls), !test.within_limit),
       card("Degrees of freedom", String(ls.degrees_of_freedom), null,
         "This is the number of extra observations. They are the only check on the work. A single traverse always has 3."));
   }
@@ -107,15 +106,12 @@ function ratioText(b) {
   return `The misclosure is 1 mm for each ${length >= 10 ? grouped(length) : fixed(length, 1)} m of traverse. A larger number is better. Compare it with the minimum ratio in the job specification.`;
 }
 
-function factorText(factor) {
-  const [low, high] = FACTOR_RANGE;
-  if (factor > high) {
-    return `This is much larger than 1. The observations do not agree with each other as well as the standard errors say they should. There may be a mistake in an observation, or the standard errors may be too small. With 3 degrees of freedom, a normal value is from about ${low} to ${high}.`;
-  }
-  if (factor < low) {
-    return `This is much smaller than 1. The observations agree better than the standard errors predict. The standard errors may be too large, or the errors may have cancelled by chance. With 3 degrees of freedom, a normal value is from about ${low} to ${high}.`;
-  }
-  return `The expected value is 1. With 3 degrees of freedom, a normal value is from about ${low} to ${high}. This value is in that range, so the observations agree with the standard errors.`;
+function factorText(ls) {
+  const { chi_squared_test: test, degrees_of_freedom: freedom, sigma0 } = ls;
+  const limit = `The limit is ${fixed(test.variance_factor_limit, 2)}, from a chi-squared test with a probability of error of ${test.probability_percent}% and ${freedom} degrees of freedom. σ₀ is ${fixed(sigma0, 2)}, and its limit is ${fixed(test.sigma0_limit, 2)}.`;
+  if (!test.within_limit) return `${limit} The observations do not agree with each other as well as the standard errors say they should. There may be a mistake in an observation, or the standard errors may be too small.`;
+  if (freedom === 3 && sigma0 < LOW_SIGMA0) return `${limit} σ₀ is below ${LOW_SIGMA0}, so the standard errors that you entered may be too large.`;
+  return `${limit} The observations agree with the standard errors.`;
 }
 
 // ---------------------------------------------------------------- Plan
@@ -180,7 +176,7 @@ function residualTable(ls) {
       [["Observation", "text"], ["Observed", "number"], ["Adjusted", "number"], ["Residual", "number"], ["Standard error", "number"], ["Redundancy", "number"], ["Standardised residual", "number"], ["Result", "text"]],
       rows),
     likely ? h("p", { class: "notice bad" }, h("strong", {}, "Possible mistake. "), `The largest standardised residual is: ${name}. Check your notes and measure this observation again first. One mistake can make several residuals large, so the other flagged observations may be correct.`) : null,
-    meaning("The residual is the change that least squares made to the observation. A standardised residual of more than 3 is flagged, because random error rarely gives a value that large. Redundancy is from 0 to 1. It shows how well the other observations check this one. When it is near 0, a mistake in that observation can stay hidden."
+    meaning(`The residual is the change that least squares made to the observation. A standardised residual of more than ${ls.residual_limit} is flagged.`, " Redundancy is from 0 to 1. It shows how well the other observations check this one. When it is near 0, a mistake in that observation can stay hidden."
       + (likely ? "" : " No observation is flagged. A traverse has only 3 extra observations, so a small mistake is still possible.")));
 }
 

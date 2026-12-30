@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Traverse adjustment, simple version | Engtec Survey Tools</title>
+<meta name="description" content="Adjust a survey traverse by the Bowditch method and by least squares, side by side.">
+<meta name="theme-color" content="#0a2357">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Go to the calculator</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <img src="../img/engtec-logo-white.svg" alt="Engtec Solutions Ltd" width="190" height="38">
+    <h1>Traverse adjustment</h1>
+    <p>Adjust a traverse by the Bowditch method and by least squares, side by side.</p>
+    <p><a href="../">All survey tools</a></p>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <noscript><p class="notice bad">This calculator needs JavaScript. Turn on JavaScript in your browser.</p></noscript>
+
+  <section class="screen-only" aria-labelledby="h-start">
+    <h2 id="h-start">Start</h2>
+    <p>Enter your own traverse, open a saved file or load an example. Your data stays on this device. It is not sent to Engtec or to any other company.</p>
+    <div class="buttons">
+      <button type="button" data-example="link-traverse">Load example: link traverse</button>
+      <button type="button" data-example="loop-traverse">Load example: loop traverse</button>
+      <button type="button" id="open">Open file</button>
+      <button type="button" id="save">Save as file</button>
+      <button type="button" id="clear">Clear</button>
+      <input type="file" id="file" accept=".json,application/json" hidden aria-label="Traverse file">
+    </div>
+    <p id="status" class="status" role="status"></p>
+  </section>
+
+  <form id="form" class="screen-only" novalidate autocomplete="off">
+    <div id="errors" class="notice bad" tabindex="-1" hidden></div>
+
+    <section aria-labelledby="h-control">
+      <h2 id="h-control">1. Control points</h2>
+      <p>Enter the known points. The start reference is the point you sighted from the start point. The end reference is the point you sighted from the end point.</p>
+      <div class="field name-field">
+        <label for="name">Name of the traverse</label>
+        <input id="name" type="text" maxlength="80">
+      </div>
+      <label class="switch"><input type="checkbox" id="loop"> Closed loop: the traverse ends at the start point and uses the same reference</label>
+      <div id="control" class="control"></div>
+    </section>
+
+    <section aria-labelledby="h-obs">
+      <h2 id="h-obs">2. Observations</h2>
+      <p>Enter one row for each station, in order. Measure each angle <strong>clockwise from the back station to the forward station</strong>. Enter horizontal distances in metres.</p>
+      <p class="field-error" id="err-station_ids" data-error-for="station_ids"></p>
+      <table class="obs" role="table">
+        <caption class="hidden">Observed angles and distances</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Station</th>
+            <th role="columnheader" scope="col">Observed angle</th>
+            <th role="columnheader" scope="col">Distance to the next station (m)</th>
+            <th role="columnheader" scope="col"><span class="hidden">Remove</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows" role="rowgroup"></tbody>
+      </table>
+      <button type="button" id="add">Add a station</button>
+    </section>
+
+    <section aria-labelledby="h-settings">
+      <h2 id="h-settings">3. Settings</h2>
+      <p>The standard errors tell least squares how much to trust each observation. Use the values for your instrument and method.</p>
+      <div class="settings">
+        <div class="field">
+          <label for="sigma-angle">Standard error of an angle (seconds)</label>
+          <input id="sigma-angle" data-path="sigma.angle_sec" type="text" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="sigma-mm">Distance standard error, fixed part (mm)</label>
+          <input id="sigma-mm" data-path="sigma.dist_mm" type="text" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="sigma-ppm">Distance standard error, length part (ppm)</label>
+          <input id="sigma-ppm" data-path="sigma.dist_ppm" type="text" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="chi-squared">Chi-squared test, probability of error (%)</label>
+          <input id="chi-squared" data-path="chi_squared_percent" type="text" inputmode="decimal" aria-describedby="chi-squared-help">
+          <p class="help" id="chi-squared-help">Test of the variance factor. The usual values are 10, 5, 2 and 1.</p>
+        </div>
+        <div class="field">
+          <label for="residual-limit">Limit of a standardised residual</label>
+          <input id="residual-limit" data-path="residual_limit" type="text" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="k">Allowable angular misclosure, factor K (seconds)</label>
+          <input id="k" data-path="misclosure_k" type="text" inputmode="decimal" aria-describedby="k-help">
+          <p class="help" id="k-help">Limit = K × √(number of angles). Take K from the job specification.</p>
+        </div>
+      </div>
+    </section>
+
+    <button type="submit" id="calculate" class="primary">Calculate</button>
+  </form>
+
+  <section id="results" aria-labelledby="h-results" hidden></section>
+
+  <section class="method screen-only" aria-labelledby="h-method">
+    <h2 id="h-method">Method</h2>
+    <h3>Conventions</h3>
+    <ul>
+      <li>Bearings are whole circle bearings. They are clockwise from grid north, from 0° to 360°.</li>
+      <li>Angles are clockwise from the back station to the forward station. At the start point, the back station is the start reference. At the end point, the forward station is the end reference.</li>
+      <li>Coordinates are Easting (E) and Northing (N) in metres.</li>
+      <li>Misclosure = computed value − known value. A correction has the opposite sign, and you add it.</li>
+      <li>Residual = adjusted value − observed value.</li>
+      <li>The calculator does not round during the calculation. It rounds only the numbers that it shows. For this reason the last digit of a total can differ from the sum of the numbers above it.</li>
+    </ul>
+    <h3>Bowditch</h3>
+    <ol>
+      <li>Forward bearing = back bearing + angle. The back bearing of the next station = forward bearing ± 180°.</li>
+      <li>Angular misclosure = computed final bearing − known final bearing. Correction to each angle = −misclosure ÷ number of angles.</li>
+      <li>With the corrected bearings: ΔE = L sin(bearing) and ΔN = L cos(bearing).</li>
+      <li>Misclosure in E = start E + sum of ΔE − known end E. The misclosure in N is found in the same way. Linear misclosure = √(E² + N²). Accuracy ratio = 1 in (total length ÷ linear misclosure).</li>
+      <li>Correction to each leg: δE = −misclosure in E × L ÷ total length, and δN = −misclosure in N × L ÷ total length.</li>
+    </ol>
+    <h3>Least squares</h3>
+    <ol>
+      <li>The method is variation of coordinates. It uses the observed angles and distances without the Bowditch corrections.</li>
+      <li>The weight of an observation is 1 ÷ (standard error)². The standard error of a distance is √(fixed part² + length part²). The length part is ppm × length in kilometres, in millimetres.</li>
+      <li>The calculation finds the coordinates that make the sum of (residual ÷ standard error)² as small as possible. It repeats until no coordinate changes by 0.01 mm or more.</li>
+      <li>Degrees of freedom = number of observations − number of unknown coordinates. For a traverse this is always 3.</li>
+      <li>Variance factor σ₀² = sum of (residual ÷ standard error)² ÷ degrees of freedom. The standard errors and the error ellipses are multiplied by σ₀.</li>
+      <li>Standardised residual = residual ÷ (standard error × √redundancy). It uses the standard errors that you entered. It is not divided by σ₀. The calculator flags a value of more than 4, unless you choose another limit.</li>
+      <li>The variance factor has a one-sided chi-squared test. The sum of (residual ÷ standard error)² must not be more than the chi-squared value for the degrees of freedom and the probability of error, which is 5% unless you change it.</li>
+      <li>The two tests follow W. Schofield and M. Breach, “Engineering Surveying”, 6th edition (2007), sections 7.9.2 and 7.13.</li>
+    </ol>
+    <h3>Checked against</h3>
+    <p>The Bowditch calculation was compared with two worked examples in the textbook “Engineering Surveying”, 6th edition (Tables 6.1 and 6.2). In Table 6.2, the printed Easting of the last point does not agree with the printed distance and bearing, so that value was not used. Both methods were compared with calculations done by hand. Both methods were also compared with a separate calculation in other software, for the two examples on this page and for 200 random traverses. The coordinates agreed to better than 0.001 mm.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap"><p>Engtec Solutions Ltd. <a href="../third-party-notices.txt">Third-party notices</a></p></div>
+</footer>
+</body>
+</html>

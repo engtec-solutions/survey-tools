@@ -10,13 +10,12 @@ use nalgebra::{DMatrix, DVector};
 use serde::Serialize;
 
 use crate::angle::{format_dms, norm_circle, norm_half, Point, SEC_PER_RAD};
+use crate::chi_squared::critical_value;
 use crate::input::Traverse;
 
 const MAX_ITERATIONS: usize = 50;
 /// The solution has converged when no coordinate moves by this much, in metres (0.01 mm).
 const CONVERGED: f64 = 1e-5;
-/// A standardised residual larger than this is flagged.
-pub const FLAG_LIMIT: f64 = 3.0;
 /// With less redundancy than this, an observation has no check and no standardised residual.
 const NO_REDUNDANCY: f64 = 1e-6;
 
@@ -31,12 +30,42 @@ pub struct LeastSquares {
     pub variance_factor: f64,
     /// Square root of the variance factor.
     pub sigma0: f64,
+    pub chi_squared_test: ChiSquaredTest,
+    /// A standardised residual larger than this is flagged.
+    pub residual_limit: f64,
     pub stations: Vec<StationResult>,
     pub angles: Vec<AngleResidual>,
     pub distances: Vec<DistanceResidual>,
     /// The observation with the largest standardised residual, if there is one above the limit.
     pub most_likely_error: Option<ObservationRef>,
     pub covariance: Covariance,
+}
+
+/// One-sided test of the variance factor. It shows if the standard errors are too small for the
+/// observations, or if there is a mistake. It does not show if they are too large.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct ChiSquaredTest {
+    /// Probability that good observations do not pass, in per cent.
+    pub probability_percent: f64,
+    /// Limit of the weighted sum of squares.
+    pub critical_value: f64,
+    pub variance_factor_limit: f64,
+    pub sigma0_limit: f64,
+    pub within_limit: bool,
+}
+
+impl ChiSquaredTest {
+    fn new(probability_percent: f64, degrees_of_freedom: usize, sum_of_squares: f64) -> Self {
+        let critical_value = critical_value(probability_percent / 100.0, degrees_of_freedom);
+        let variance_factor_limit = critical_value / degrees_of_freedom as f64;
+        Self {
+            probability_percent,
+            critical_value,
+            variance_factor_limit,
+            sigma0_limit: variance_factor_limit.sqrt(),
+            within_limit: sum_of_squares <= critical_value,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -284,7 +313,7 @@ pub fn adjust(t: &Traverse, start_values: &[Point]) -> Result<LeastSquares, Stri
             Test {
                 redundancy,
                 standardised_residual,
-                flagged: standardised_residual.is_some_and(|w| w.abs() > FLAG_LIMIT),
+                flagged: standardised_residual.is_some_and(|w| w.abs() > t.residual_limit),
             }
         })
         .collect();
@@ -360,6 +389,12 @@ pub fn adjust(t: &Traverse, start_values: &[Point]) -> Result<LeastSquares, Stri
         weighted_sum_of_squares,
         variance_factor,
         sigma0,
+        chi_squared_test: ChiSquaredTest::new(
+            t.chi_squared_percent,
+            degrees_of_freedom,
+            weighted_sum_of_squares,
+        ),
+        residual_limit: t.residual_limit,
         stations,
         angles,
         distances,
@@ -477,10 +512,10 @@ mod tests {
         let test = |w: f64| Test {
             redundancy: 0.3,
             standardised_residual: Some(w),
-            flagged: w.abs() > FLAG_LIMIT,
+            flagged: w.abs() > 4.0,
         };
-        assert_eq!(most_likely_error(&[test(1.0), test(2.9)], 1), None);
-        let tests = [test(3.5), test(1.0), test(-9.0), test(4.0)];
+        assert_eq!(most_likely_error(&[test(1.0), test(3.9)], 1), None);
+        let tests = [test(4.5), test(1.0), test(-9.0), test(5.0)];
         let found = most_likely_error(&tests, 2).unwrap();
         assert_eq!((found.kind, found.index), ("distance", 0));
     }
